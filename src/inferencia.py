@@ -1,4 +1,4 @@
-"""Codigo de inferencia (PL10 §2.1), separado do de treino.
+"""Codigo de inferencia (PL10 §2.1 e P2-D3), separado do de treino.
 
 O PL10 mostra o exemplo em Keras; este projeto e PyTorch (timm + `probe.Cabeca`), por isso
 a mesma ideia fica adaptada: carregar UMA vez, pre-processar como no treino, prever.
@@ -8,7 +8,7 @@ Pre-processamento = o de `extrair.py`: `extrair.construir()` e a unica fonte da 
 da transformacao e a causa mais provavel de "a app da piores previsoes que o notebook".
 
 Artefacto: `modelos/cabeca_vits14.pt` (gerado por `scripts/exportar_modelo.py`) com
-pesos da cabeca, limiares por classe (escolhidos na VALIDACAO), temperatura e metadados.
+pesos da cabeca, limiares por classe (escolhidos na VALIDACAO), temperatura, limiar OOD e metadados.
 """
 from __future__ import annotations
 
@@ -25,9 +25,37 @@ MODELO_EXTRATOR = "dinov2_vits14"
 TAMANHO = 224
 
 AVISO = (
-    "Protótipo académico de apoio à anotação: não substitui a inspeção visual regulamentar "
-    "nem o relatório formal de engenharia civil. Não usar para decisões reais."
+    "Protótipo experimental; previsões de um classificador de recortes treinado no "
+    "CODEBRIM — não substitui a inspeção visual regulamentar nem o relatório formal "
+    "de engenharia civil."
 )
+
+
+def _para_pil(img):
+    from PIL import Image
+
+    if isinstance(img, (str, Path)):
+        return Image.open(img).convert("RGB")
+    if isinstance(img, np.ndarray):
+        return Image.fromarray(img).convert("RGB")
+    return img.convert("RGB")
+
+
+def fatiar_imagem(img, grelha: int = 2) -> list[tuple[str, object]]:
+    """Divide uma imagem inteira numa grelha `grelha x grelha` de recortes."""
+    pil = _para_pil(img)
+    w, h = pil.size
+    if grelha <= 1:
+        return [("Recorte único", pil)]
+    fatias = []
+    for r in range(grelha):
+        y0 = int(round(r * h / grelha))
+        y1 = int(round((r + 1) * h / grelha))
+        for c in range(grelha):
+            x0 = int(round(c * w / grelha))
+            x1 = int(round((c + 1) * w / grelha))
+            fatias.append((f"Fatia L{r + 1}C{c + 1}", pil.crop((x0, y0, max(x0 + 1, x1), max(y0 + 1, y1)))))
+    return fatias
 
 
 class Classificador:
@@ -43,7 +71,7 @@ class Classificador:
             raise FileNotFoundError(
                 f"{caminho} nao existe. Corre: python scripts/exportar_modelo.py"
             )
-        torch.set_num_threads(C.thread_count())
+        torch.set_num_threads(min(4, C.thread_count()))
         ck = torch.load(caminho, map_location="cpu", weights_only=False)
         if list(ck["classes"]) != C.CLASSES:
             raise ValueError("ordem de classes do artefacto != comum.CLASSES")
@@ -54,18 +82,14 @@ class Classificador:
         self.cabeca.eval()
         self.limiares = np.asarray(ck["limiares"], dtype=np.float32)
         self.temperatura = float(ck.get("temperatura", 1.0))
+        self.limiar_ood_cos = float(ck.get("limiar_ood_cos", 0.55))
         self.meta = {k: ck[k] for k in ck if k not in ("cabeca",)}
 
     # -- pre-processamento: o MESMO do treino ------------------------------------------------
     def preprocessar(self, img):
         """`img`: PIL.Image, caminho, ou array HxWx3 uint8 (o que o gr.Image(type="numpy") envia)."""
-        from PIL import Image
-
-        if isinstance(img, (str, Path)):
-            img = Image.open(img)
-        elif isinstance(img, np.ndarray):
-            img = Image.fromarray(img)
-        return self.transformacao(img.convert("RGB")).unsqueeze(0)
+        pil = _para_pil(img)
+        return self.transformacao(pil).unsqueeze(0)
 
     def embedding(self, img) -> np.ndarray:
         """CLS normalizado L2 (384-d): identico ao guardado em runs/emb_vits14.npy."""
@@ -75,19 +99,61 @@ class Classificador:
             f = f / f.norm(dim=1, keepdim=True).clamp_min(1e-12)
         return f.numpy()[0]
 
-    def prever(self, img) -> np.ndarray:
-        """Probabilidades (6,) por classe, sigmoide independente (multi-rotulo)."""
-        return self.prever_de_embedding(self.embedding(img))
+    def logits_de_embedding(self, z: np.ndarray) -> np.ndarray:
+        torch = self.torch
+        with torch.no_grad():
+            logit = self.cabeca(torch.from_numpy(np.ascontiguousarray(z, dtype=np.float32))[None])
+            return logit.numpy()[0]
 
     def prever_de_embedding(self, z: np.ndarray) -> np.ndarray:
+        """Probabilidades brutas sigmoid(z) — coincide <1e-5 com o pipeline de treino."""
         torch = self.torch
         with torch.no_grad():
             logit = self.cabeca(torch.from_numpy(np.ascontiguousarray(z, dtype=np.float32))[None])
             return torch.sigmoid(logit).numpy()[0]
 
+    def prever_calibrado_de_embedding(self, z: np.ndarray) -> np.ndarray:
+        """Probabilidades calibradas por temperature scaling sigmoid(logit / T*)."""
+        torch = self.torch
+        with torch.no_grad():
+            logit = self.cabeca(torch.from_numpy(np.ascontiguousarray(z, dtype=np.float32))[None])
+            T = max(self.temperatura, 1e-3)
+            return torch.sigmoid(logit / T).numpy()[0]
+
+    def prever(self, img) -> np.ndarray:
+        """Probabilidades (6,) por classe, sigmoide independente (multi-rotulo)."""
+        return self.prever_de_embedding(self.embedding(img))
+
+    def prever_calibrado(self, img) -> np.ndarray:
+        """Probabilidades calibradas por temperatura (6,) para a interface."""
+        return self.prever_calibrado_de_embedding(self.embedding(img))
+
     def decidir(self, probs: np.ndarray) -> list[str]:
         """Classes acima do limiar proprio de cada uma (nao 0,5 fixo)."""
         return [c for c, p, t in zip(C.CLASSES, probs, self.limiares) if p >= t]
+
+    def avaliar_ood(self, img, z: np.ndarray, F_treino: np.ndarray) -> dict:
+        """Sinaliza recortes potencialmente fora da distribuicao (resolucao, proporcao ou cosseno)."""
+        pil = _para_pil(img)
+        w, h = pil.size
+        razoes = []
+        if min(w, h) < 32:
+            razoes.append(f"resolução muito baixa ({w}x{h} px < 32 px)")
+        aspecto = max(w / max(h, 1), h / max(w, 1))
+        if aspecto > 4.0:
+            razoes.append(f"proporção extrema ({w}x{h}, rácio {aspecto:.1f}:1 > 4:1)")
+        max_cos = float((F_treino @ z).max())
+        if max_cos < self.limiar_ood_cos:
+            razoes.append(
+                f"similaridade cosseno ao treino baixa ({max_cos:.3f} < limiar p1 {self.limiar_ood_cos:.3f})"
+            )
+        return {
+            "ood": bool(razoes),
+            "max_cos": round(max_cos, 4),
+            "limiar_cos": round(self.limiar_ood_cos, 4),
+            "resolucao": (int(w), int(h)),
+            "razoes": razoes,
+        }
 
 
 _CACHE: Classificador | None = None

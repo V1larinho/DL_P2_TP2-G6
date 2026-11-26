@@ -1,0 +1,114 @@
+"""Suite de verificacao do prototipo P2-D3 (app, OOD, loop AL, 6 estrategias, fatiamento e lote).
+
+Uso: python scripts/testar_app.py
+"""
+from __future__ import annotations
+
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+sys.path.insert(0, str(RAIZ / "scripts"))
+
+import app  # noqa: E402
+import comum as C  # noqa: E402
+import inferencia  # noqa: E402
+import verificar_app_vs_notebook  # noqa: E402
+
+
+def main() -> int:
+    print("1) Verificacao PL10 (app vs treino < 1e-5)...")
+    rc = verificar_app_vs_notebook.main(n=5, seed=0)
+    assert rc == 0, "verificar_app_vs_notebook falhou"
+
+    print("\n2) Teste de calibracao, fatiamento e detetor OOD...")
+    modelo = inferencia.carregar_modelo()
+    F, Y, df = app.carregar_caracteristicas()
+    pool = np.flatnonzero(df.split.values == "train")
+    va = np.flatnonzero(df.split.values == "val")
+    Fp = F[pool]
+
+    in_dist = 0
+    for idx in va[:5]:
+        p_img = C.caminho_imagem(df.path.iloc[idx])
+        z = modelo.embedding(p_img)
+        p_cal = modelo.prever_calibrado_de_embedding(z)
+        assert p_cal.shape == (C.N_CLASSES,) and np.all((p_cal >= 0) & (p_cal <= 1))
+        ood = modelo.avaliar_ood(p_img, z, Fp)
+        if not ood["ood"]:
+            in_dist += 1
+    assert in_dist >= 4, f"esperava >=4/5 imagens de validacao dentro da distribuicao, obtive {in_dist}"
+
+    ruido = np.random.default_rng(0).integers(0, 255, (20, 20, 3), dtype=np.uint8)
+    z_ood = modelo.embedding(ruido)
+    ood_ruido = modelo.avaliar_ood(ruido, z_ood, Fp)
+    assert ood_ruido["ood"], f"imagem 20x20 de ruido devia acionar OOD: {ood_ruido}"
+    print(f"   validacao in-dist: {in_dist}/5 | ruido 20x20 OOD={ood_ruido['ood']} ({ood_ruido['razoes']})")
+
+    fatias = inferencia.fatiar_imagem(C.caminho_imagem(df.path.iloc[va[0]]), grelha=2)
+    assert len(fatias) == 4, len(fatias)
+
+    print("\n3) Teste do loop AL da app (6 estrategias, 6.a classe Spallation, re-treino rapido)...")
+    sess = app.criar_sessao(estrategia="entropia", k=10, seed=0)
+    m_teste = app.probe.treinar(F, Y, sess["lab"], seed=0, **app.HIPER)
+    for est in app.ESTRATEGIAS_APP:
+        fila = app._selecionar_fila(
+            est,
+            m_teste,
+            F,
+            Y,
+            df,
+            sess["lab"],
+            np.setdiff1d(pool, sess["lab"]),
+            n=6,
+            seed=0,
+            limiares=sess["limiares"],
+            temperatura=sess["temperatura"],
+        )
+        assert len(fila) == 6, (est, len(fila))
+        assert fila["razao"].str.len().min() > 5, f"razao vazia em {est}"
+    print("   todas as 6 estrategias geraram fila ordenada com razao.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_csv = Path(tmp) / "anotacoes_teste.csv"
+        # Anota 3 recortes; o 1.o marca explicitamente apenas a 6.a classe (Spallation)
+        # para confirmar que o antigo bug `vals[:-1]` nao volta a acontecer.
+        sess, _ = app.registar_anotacao_sessao(
+            sess, [False, False, False, False, False, True], revelar=False, anotador="teste", caminho_csv=tmp_csv
+        )
+        sess, _ = app.registar_anotacao_sessao(
+            sess, [False, True, False, True, False, False], revelar=False, anotador="teste", caminho_csv=tmp_csv
+        )
+        sess, _ = app.registar_anotacao_sessao(
+            sess, [True, False, False, False, False, False], revelar=False, anotador="teste", caminho_csv=tmp_csv
+        )
+        anot_df = pd.read_csv(tmp_csv)
+        assert anot_df.iloc[0]["rotulos"] == "Spallation", f"6.a classe falhou: {anot_df.iloc[0]['rotulos']!r}"
+
+    n_antes = len(sess["lab"])
+    sess, msg, dt = app.retreinar_sessao(sess, estrategia="bald", k=10)
+    assert dt < 25.0, f"re-treino lento demais: {dt:.2f}s"
+    assert len(sess["historico"]) == 2 and sess["ronda"] == 1
+    assert n_antes == len(sess["lab"])
+    fig1 = app.figura_curva_val(sess["historico"])
+    fig2 = app.figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+    assert fig1 is not None and fig2 is not None
+    print(f"   re-treino concluido em {dt:.2f}s | {msg}")
+
+    print("\n4) Teste de priorizacao de lote externo (5 recortes)...")
+    caminhos_val = [C.caminho_imagem(df.path.iloc[i]) for i in va[:5]]
+    for est in ("entropia", "coreset", "badge"):
+        df_lote, gal = app.priorizar_lote_imagens(caminhos_val, estrategia=est, k=4)
+        assert len(df_lote) == 4 and len(gal) == 4
+    print("   lote externo OK.")
+    print("\n[OK] Todos os testes da app P2-D3 passaram.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
