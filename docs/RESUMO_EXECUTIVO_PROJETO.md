@@ -1,8 +1,11 @@
 # RESUMO EXECUTIVO DO PROJETO (BÍBLIA DE CONSULTA RÁPIDA)
 ## Active Learning para Defeitos em Pontes de Betão (CODEBRIM)
-**Unidade Curricular:** Deep Learning Aplicado (2026/2027) · **Turma Prática:** TP2 · **Grupo:** TP2-G1  
+**Unidade Curricular:** Deep Learning Aplicado (2026/2027) · **Turma Prática:** TP2 · **Grupo:** TP2-G6 (pasta local `DL_P2_TP2-G1`)  
 **Tema:** Tema C (AL 1) — Família C: Poucos Rótulos  
 **Data de Referência:** 04/11/2026 · **Preparado para:** Aula PL08 (05/11/2026) e Seminário I (17/11/2026)
+
+> [!NOTE]
+> Documento histórico da 1.ª fase (DINOv2 congelado, `L` por classe mais rara). Os resultados finais da **Emenda 1 (3 backbones, 54 corridas)** encontram-se em [`docs/RESULTADOS.md`](RESULTADOS.md).
 
 ---
 
@@ -353,7 +356,7 @@ Este guião foi preparado com as objeções clássicas de júris de Deep Learnin
 
 ```mermaid
 timeline
-    title Cronograma de Entregas do Grupo TP2-G1
+    title Cronograma de Entregas do Grupo TP2-G6
     29 Outubro : P2-D1 Submetido no Moodle (Proposta)
     05 Novembro (Amanhã) : Aula PL08 · Respostas Q1-Q3 escritas · Recolha de Feedback D1
     11-12 Novembro : Aula PL09 · Ensaio do Seminário I · Fecho de PROTOCOLO.md

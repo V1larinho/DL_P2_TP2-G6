@@ -83,7 +83,7 @@ Versão: **final (fechado)**.
 
 ## 6. Fuga de dados, métricas inadequadas e comparações injustas (revisão obrigatória)
 
-Lista de riscos que este protocolo fecha antes de correr — corresponde ao pedido obrigatório "Com IA" da semana 9 (`IA-5` em `PENDENTES.md`):
+Lista de riscos que este protocolo fecha antes de correr — corresponde ao pedido obrigatório "Com IA" da semana 9 (`IA-5` em [`AI_LOG.md`](AI_LOG.md) §1):
 
 | Risco | Decisão |
 |---|---|

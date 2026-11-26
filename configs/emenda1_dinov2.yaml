@@ -1,0 +1,31 @@
+# Configuracao Emenda 1 — DINOv2 ViT-S/14 congelado + cabeca linear
+experiencia: emenda1_dinov2_linear
+backbone: dino
+modelo_timm: vit_small_patch14_dinov2.lvd142m
+classificador: dinov2_vits14_linear
+extrator_congelado: true
+estrategias: [aleatoria, entropia, margem, bald, coreset, badge]
+seeds: [0, 1, 2]
+estratificacao: por_classe
+L: 0.05
+K: 0.025
+rondas: 14
+orcamento: 0.40
+dados:
+  splits: data/splits.json
+  agrupamento: imagem
+  teste: congelado
+  embeddings: runs/emb_vits14.npy
+hiperparametros:
+  epocas: 200
+  batch: 64
+  lr: 0.01
+  weight_decay: 1.0e-4
+  tamanho: 224
+  bald_dropout: 0.2
+  bald_T: 10
+saidas:
+  corridas: runs/al_porclasse/<estrategia>/seed<seed>/
+  teto: runs/baseline/teto_s<seed>.json
+  tabelas: paper/tabelas/dino/
+  resultados: paper/resultados.csv

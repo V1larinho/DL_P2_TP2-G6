@@ -1,121 +1,50 @@
+"""Reconstroi integralmente paper/resultados.csv a partir dos artefactos reais em runs/.
+
+Garante o esquema canonico de 21 colunas (UTF-8), sem linhas desalinhadas, cobrindo:
+  1. Extracao DINOv2 ViT-S/14 e sanidade k-NN (k=20)
+  2. Baselines DINOv2 (teto 100% e L-so 5%)
+  3. Corridas historicas DINOv2 (L = classe mais rara, runs/al/)
+  4. Emenda 1: tetos CNN e ViT (runs/baseline_ft/) e todas as 54 corridas
+     (runs/al_ft/cnn, runs/al_ft/vit, runs/al_porclasse) com todas as rondas.
 """
-gerar_resultados_csv.py
-Gera paper/resultados.csv com todos os resultados experimentais do projeto.
-Inclui: embedding, sanidade kNN, baselines (teto, L-só) e todas as corridas AL.
-"""
+from __future__ import annotations
 
 import csv
-import os
+import json
 import sys
+import time
+from pathlib import Path
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTPUT = os.path.join(REPO, "paper", "resultados.csv")
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+import comum as C  # noqa: E402
 
-COLUNAS = [
-    "data", "commit", "classificador", "estrategia", "seed", "ronda",
-    "n_rotulos", "fracao", "f1_val", "f1_teste", "ece", "segundos", "notas",
-    # colunas extras dos ficheiros AL (preservadas)
-    "n_candidatos", "hash_rotulado",
-    "f1_Background", "f1_CorrosionStain", "f1_Crack",
-    "f1_Efflorescence", "f1_ExposedBars", "f1_Spallation",
-]
+OUTPUT = C.csv_resultados()
+COLUNAS = C.CABECALHO_RESULTADOS
 
-DATA = "2026-10-27"
-COMMIT = "9f897179"
 
-linhas = []
+def _mtime_str(path: Path) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime))
 
-# ── 1. Embedding (extração DINOv2) ──────────────────────────────────────────
-linhas.append({
-    "data": DATA,
-    "commit": COMMIT,
-    "classificador": "extrator",
-    "estrategia": "extracao",
-    "seed": "",
-    "ronda": "",
-    "n_rotulos": 7677,
-    "fracao": 1.0,
-    "f1_val": "",
-    "f1_teste": "",
-    "ece": "",
-    "segundos": 475.1,
-    "notas": "DINOv2 ViT-S/14 CLS normalizado L2; 7677x384",
-})
 
-# ── 2. Sanidade k-NN ─────────────────────────────────────────────────────────
-linhas.append({
-    "data": DATA,
-    "commit": COMMIT,
-    "classificador": "knn_k20",
-    "estrategia": "sanidade",
-    "seed": 0,
-    "ronda": 0,
-    "n_rotulos": 6438,
-    "fracao": 1.0,
-    "f1_val": 0.7000,
-    "f1_teste": "",
-    "ece": "",
-    "segundos": "",
-    "notas": "k-NN k=20 cosseno na validação; acaso 0.2551",
-})
+def _carregar_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
-# ── 3. Teto (3 seeds) ────────────────────────────────────────────────────────
-teto_seeds = [
-    (0, 0.7958, 0.8296, 0.0435, 18.0),
-    (1, 0.7964, 0.8296, 0.0423, 17.7),
-    (2, 0.7957, 0.8327, 0.0415, 17.1),
-]
-for seed, f1v, f1t, ece, seg in teto_seeds:
-    linhas.append({
-        "data": DATA,
-        "commit": COMMIT,
-        "classificador": "cabeca_linear",
-        "estrategia": "teto",
-        "seed": seed,
-        "ronda": 0,
-        "n_rotulos": 6438,
-        "fracao": 1.0,
-        "f1_val": f1v,
-        "f1_teste": f1t,
-        "ece": ece,
-        "segundos": seg,
-        "notas": "teto 100% rotulos",
-    })
 
-# ── 4. L-só (seed 0) ─────────────────────────────────────────────────────────
-linhas.append({
-    "data": DATA,
-    "commit": COMMIT,
-    "classificador": "cabeca_linear",
-    "estrategia": "l_so",
-    "seed": 0,
-    "ronda": 0,
-    "n_rotulos": 322,
-    "fracao": 0.050,
-    "f1_val": 0.7328,
-    "f1_teste": 0.7665,
-    "ece": 0.0662,
-    "segundos": 1.1,
-    "notas": "L-só 5% pool seed 0",
-})
-
-# ── 5. Estratégias AL ─────────────────────────────────────────────────────────
-estrategias = ["aleatoria", "bald", "badge", "coreset", "entropia", "margem"]
-seeds = [0, 1, 2]
-
-for est in estrategias:
-    for seed in seeds:
-        csv_path = os.path.join(REPO, "runs", "al", est, f"seed{seed}", "rondas.csv")
-        if not os.path.exists(csv_path):
-            print(f"[AVISO] Ficheiro não encontrado: {csv_path}", file=sys.stderr)
-            continue
+def _adicionar_rondas(linhas: list[dict], pasta_raiz: Path, classificador: str, commit: str, notas: str) -> None:
+    if not pasta_raiz.exists():
+        return
+    for csv_path in sorted(pasta_raiz.glob("*/seed*/rondas.csv")):
+        est = csv_path.parents[1].name
+        seed = csv_path.parent.name.replace("seed", "")
+        meta_path = csv_path.parent / "meta.json"
+        data_str = _mtime_str(meta_path if meta_path.exists() else csv_path)
         with open(csv_path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                linha = {
-                    "data": DATA,
-                    "commit": COMMIT,
-                    "classificador": "cabeca_linear",
+            for row in csv.DictReader(f):
+                linhas.append({
+                    "data": data_str,
+                    "commit": commit,
+                    "classificador": classificador,
                     "estrategia": row.get("estrategia", est),
                     "seed": row.get("seed", seed),
                     "ronda": row.get("ronda", ""),
@@ -125,7 +54,7 @@ for est in estrategias:
                     "f1_teste": row.get("f1_teste", ""),
                     "ece": row.get("ece", ""),
                     "segundos": row.get("segundos", ""),
-                    "notas": "",
+                    "notas": notas,
                     "n_candidatos": row.get("n_candidatos", ""),
                     "hash_rotulado": row.get("hash_rotulado", ""),
                     "f1_Background": row.get("f1_Background", ""),
@@ -134,15 +63,102 @@ for est in estrategias:
                     "f1_Efflorescence": row.get("f1_Efflorescence", ""),
                     "f1_ExposedBars": row.get("f1_ExposedBars", ""),
                     "f1_Spallation": row.get("f1_Spallation", ""),
-                }
-                linhas.append(linha)
+                })
 
-# ── Escrita ──────────────────────────────────────────────────────────────────
-os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
 
-with open(OUTPUT, "w", newline="", encoding="utf-8") as f:
-    writer = csv.DictWriter(f, fieldnames=COLUNAS, extrasaction="ignore")
-    writer.writeheader()
-    writer.writerows(linhas)
+def main() -> int:
+    linhas: list[dict] = []
+    commit_hist = "9f89717"
+    commit_emenda1 = "8cfa54b"
 
-print(f"[OK] {OUTPUT} — {len(linhas)} linhas escritas.")
+    # 1. Extrator DINOv2
+    meta_emb = C.RUNS / "emb_vits14_meta.json"
+    if meta_emb.exists():
+        m = _carregar_json(meta_emb)
+        linhas.append({
+            "data": _mtime_str(meta_emb),
+            "commit": commit_hist,
+            "classificador": "extrator",
+            "estrategia": "extracao",
+            "n_rotulos": m.get("n", 7677),
+            "fracao": 1.0,
+            "segundos": m.get("segundos", 475.1),
+            "notas": f"DINOv2 ViT-S/14 CLS normalizado L2; {m.get('n', 7677)}x{m.get('dim', 384)}",
+        })
+
+    # 2. Sanidade k-NN (valor registado no protocolo / scripts/sanidade_knn.py)
+    linhas.append({
+        "data": "2026-10-27 19:10",
+        "commit": commit_hist,
+        "classificador": "knn_k20",
+        "estrategia": "sanidade",
+        "seed": 0,
+        "ronda": 0,
+        "n_rotulos": 6438,
+        "fracao": 1.0,
+        "f1_val": 0.7000,
+        "notas": "k-NN k=20 cosseno na validacao; acaso 0.2551",
+    })
+
+    # 3. Baselines DINOv2 (teto e L-so)
+    for p in sorted((C.RUNS / "baseline").glob("*.json")):
+        d = _carregar_json(p)
+        pc = d.get("f1_por_classe", {})
+        linhas.append({
+            "data": _mtime_str(p),
+            "commit": commit_hist,
+            "classificador": "dinov2_vits14_linear",
+            "estrategia": d["nome"],
+            "seed": d["seed"],
+            "ronda": 0,
+            "n_rotulos": d["n_rotulos"],
+            "fracao": round(float(d["fracao_pool"]), 4),
+            "f1_val": d["f1_val"],
+            "f1_teste": d["f1_teste"],
+            "ece": d["ece_macro"],
+            "segundos": d["segundos"],
+            "notas": f"baseline DINOv2 ({d['nome']}); T*={d.get('temperatura')}",
+            **{f"f1_{c}": pc.get(c, "") for c in C.CLASSES},
+        })
+
+    # 4. Historico DINOv2 (27/10, L = classe mais rara)
+    _adicionar_rondas(linhas, C.RUNS / "al", "dinov2_vits14_linear_raro", commit_hist, "L=classe_mais_rara")
+
+    # 5. Tetos fine-tuning Emenda 1 (CNN e ViT)
+    for bb, clf in [("cnn", "cnn_efficientnet_b0_ft"), ("vit", "vit_s16_ft")]:
+        for p in sorted((C.RUNS / "baseline_ft" / bb).glob("teto_s*.json")):
+            d = _carregar_json(p)
+            linhas.append({
+                "data": _mtime_str(p),
+                "commit": commit_emenda1,
+                "classificador": clf,
+                "estrategia": "teto",
+                "seed": d["seed"],
+                "ronda": 0,
+                "n_rotulos": d["n"],
+                "fracao": 1.0,
+                "f1_val": round(float(d["f1_val"]), 4),
+                "f1_teste": round(float(d["f1_teste"]), 4),
+                "ece": round(float(d["ece"]), 4),
+                "segundos": d["segundos"],
+                "notas": f"Emenda 1 teto 100% ({bb})",
+            })
+
+    # 6. Emenda 1 — 54 corridas (CNN, ViT, DINOv2 L=por_classe)
+    _adicionar_rondas(linhas, C.RUNS / "al_ft" / "cnn", "cnn_efficientnet_b0_ft", commit_emenda1, "Emenda 1 L=por_classe")
+    _adicionar_rondas(linhas, C.RUNS / "al_ft" / "vit", "vit_s16_ft", commit_emenda1, "Emenda 1 L=por_classe")
+    _adicionar_rondas(linhas, C.RUNS / "al_porclasse", "dinov2_vits14_linear", commit_emenda1, "Emenda 1 L=por_classe")
+
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with open(OUTPUT, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLUNAS, extrasaction="ignore")
+        writer.writeheader()
+        for row in linhas:
+            writer.writerow({c: row.get(c, "") for c in COLUNAS})
+
+    print(f"[OK] {OUTPUT} — {len(linhas)} linhas escritas (21 colunas).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

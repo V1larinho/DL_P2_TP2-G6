@@ -73,7 +73,7 @@ troca de dataset** (é o único multi-rótulo, desbalanceado e obrigatório pelo
     como a referência "muito eficiente".
 - **Classificador:** a mesma cabeça linear (`probe.Cabeca`, BCE por classe) nos três; no *fine-tune* as
   estratégias veem as características penúltimas h(x) do modelo afinado, por isso o código de aquisição é o mesmo.
-- **Três coisas que não se confundem** (ver `docs/REVISAO.md` R2): *baseline do projeto* (PL08 §2.3) =
+- **Três coisas que não se confundem** ([`PROTOCOLO.md`](PROTOCOLO.md) §4 e §6): *baseline do projeto* (PL08 §2.3) =
   CNN pré-treinada (EfficientNet) afinada a **100% dos rótulos**; *teto* = esse regime com a cabeça
   principal; *baseline do AL* = a **aleatória** com o mesmo orçamento — é a única comparação justa.
 - **Estratégias de aquisição (método não lecionado):** aleatória (baseline), incerteza multi-rótulo
@@ -150,6 +150,9 @@ python scripts/registar_corridas.py            # reconstrói as linhas de AL no 
 python src/redundancia.py                      # τ de quase-duplicados (eixo drone)
 python src/app.py --fila 40                    # fila de anotação por incerteza
 python src/app.py --servir                     # app Gradio (pip install gradio)
+python scripts/exportar_modelo.py               # PL10: treina a cabeça final (100% treino) -> modelos/cabeca_vits14.pt (fora do git: *.pt)
+python scripts/verificar_app_vs_notebook.py    # PL10: app == pipeline de treino em 5 imagens de validação (< 1e-5)
+python src/app.py --classificar                # PL10: classificador + incerteza + vizinhos (usa src/inferencia.py)
 ```
 
 Cada corrida demora ~2,5 min por estratégia em CPU (20 núcleos, 3 threads por processo);
@@ -212,7 +215,7 @@ Tabela 3 (calibração) em [`paper/tabelas/`](paper/tabelas/); figura em
 - **CODEBRIM:** não comercial; dados **não** versionados neste repositório; citar Mundt et al. (2019).
 - **Ultralytics (YOLO):** **AGPL-3.0** — usado apenas no guia de deteção da PL07/Aula 07.
   Se entrar no repositório, **declarar aqui** (alternativa sem AGPL: RetinaNet do KerasHub, Cap. 12.3).
-- **DINOv2 (Meta):** pesos sob licença própria da Meta; citar Oquab et al. (2023).
+- **DINOv2 (`vit_small_patch14_dinov2.lvd142m`, Meta) e pesos `timm` (`efficientnet_b0.ra_in1k`, `vit_small_patch16_224.augreg_in21k_ft_in1k`):** licença **Apache-2.0** (código e pesos); citar Oquab et al. (2023) para DINOv2.
 - **Uso de IA:** todas as interações com assistentes vão para [`AI_LOG.md`](AI_LOG.md), incluindo os
   três pedidos obrigatórios do protocolo (semana 8 BALD/BADGE, semana 9 fugas de dados, semana 14
   verificação frase-a-frase da discussão).

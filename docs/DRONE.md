@@ -94,7 +94,7 @@ Três consequências para a aquisição:
    números que circulam (Hamming ≤10 em 64 bits no `imagededup`, cosseno 0,95 em CLIP) são convenções
    de biblioteca, não limiares validados. Este τ é **deste** dataset.
 
-## 6. Tarefas (entram no `PENDENTES.md`)
+## 6. Tarefas (eixo drone)
 
 | ID | Tarefa | Dono | Até |
 | --- | --- | --- | --- |

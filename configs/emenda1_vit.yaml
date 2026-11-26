@@ -1,0 +1,34 @@
+# Configuracao Emenda 1 — Transformer ViT-S/16 com fine-tuning por ronda
+experiencia: emenda1_vit_ft
+backbone: vit
+modelo_timm: vit_small_patch16_224.augreg_in21k_ft_in1k
+classificador: vit_s16_ft
+estrategias: [aleatoria, entropia, margem, bald, coreset, badge]
+seeds: [0, 1, 2]
+estratificacao: por_classe
+L: 0.05
+K: 0.025
+rondas: 14
+orcamento: 0.40
+dados:
+  splits: data/splits.json
+  agrupamento: imagem
+  teste: congelado
+hiperparametros:
+  epocas: 15
+  batch: 32
+  lr_backbone: 1.0e-4
+  lr_cabeca: 1.0e-3
+  weight_decay: 1.0e-4
+  scheduler: OneCycleLR
+  pct_start: 0.1
+  tamanho: 224
+  aumentacao: [RandomHorizontalFlip, RandomVerticalFlip]
+  amp: true
+  bald_dropout: 0.2
+  bald_T: 10
+saidas:
+  corridas: runs/al_ft/vit/<estrategia>/seed<seed>/
+  teto: runs/baseline_ft/vit/teto_s<seed>.json
+  tabelas: paper/tabelas/vit/
+  resultados: paper/resultados.csv

@@ -1,26 +1,32 @@
 # Deep Learning Aplicado 2026/2027 - P2 - Tema C (AL 1, CODEBRIM)
-# Pinar tudo o que entra nos resultados: o AI_LOG.md e o PROTOCOLO.md dependem disto.
+# Versoes verificadas no ambiente do projeto (2026-11):
+#   torch==2.14.1+cu130, torchvision==0.29.1+cu130, timm==1.0.30, gradio==6.30.0,
+#   scikit-learn==1.9.1, numpy==2.4.6, pandas==3.0.6, scipy==1.17.1,
+#   matplotlib==3.11.2, pillow==12.2.0, PyYAML==6.0.3
 
-# --- Extractor de caracteristicas (familia C) ---
+# --- Extrator e classificadores (familia C) ---
 torch>=2.4
 torchvision>=0.19
-timm>=1.0                    # DINOv2 ViT-S/14 e ViT-B/14 (alternativa: transformers)
-transformers>=4.44           # fallback para facebook/dinov2-*
-scikit-learn>=1.5            # k-NN de sanidade, metricas, spliters
+timm>=1.0                    # DINOv2 ViT-S/14, EfficientNet-B0, ViT-S/16
+scikit-learn>=1.5            # k-NN de sanidade, metricas, t-SNE
 
-# --- Numero e dados ---
+# --- Numero, dados e configuracao ---
 numpy>=1.26
 pandas>=2.2
-scipy>=1.13
-scikit-image>=0.23           # Dice/IoU do guia de segmentacao (PL06)
+scipy>=1.13                  # calculo/suporte cientifico
+pillow>=10.0
+PyYAML>=6.0
 
 # --- Avaliacao e figuras ---
 matplotlib>=3.9
-seaborn>=0.13
 
 # --- Aplicacao (assistente de anotacao) ---
 gradio>=4.44
 
-# --- Guias obrigatorios das PL ---
-# ultralytics>=8.3           # AGPL-3.0: declarar no README do P2 (PL07 + Aula 07)
+# --- Opcionais (geracao de PDFs / captura de ecra da app) ---
+# markdown>=3.5
+# playwright>=1.40
+
+# --- Guias opcionais das PL ---
+# ultralytics>=8.3           # AGPL-3.0: declarar no README se entrar (PL07)
 # tensorflow>=2.16           # alternativa sem AGPL: RetinaNet do KerasHub (Cap. 12.3)

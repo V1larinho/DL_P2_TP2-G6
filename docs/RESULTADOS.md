@@ -198,7 +198,7 @@ Lista curta e explícita, para não haver surpresa na defesa:
 | **A4 Pedro** (produto) | `src/app.py` (fila por incerteza, previsão oculta, tempo por recorte, resumo de custo) · app servida e verificada (HTTP 200) | Campanha de anotação real (nem 1 anotação existe) · `src/enviesamento.py` (composição por ronda, C2.4) · rótulos por ponte na app (D4) |
 | **A5 Marco** (avaliador) | `src/avaliar.py` (ALC, rótulos-para-95%, bootstrap cruzado por imagem × seed, ECE, Tabelas 1–3, figura) | Grad-CAM (C4.2) · corrida única no teste depois do protocolo fechado (C4.3) · top-10 comentado (C3.7) |
 
-O plano detalhado de cada um continua em [`docs/papeis/`](papeis/); esta tabela é o estado, não o substitui.
+A tabela de papéis e responsabilidades de cada membro está em [`README.md`](../README.md) §5; esta secção regista o estado da entrega inicial.
 
 ## 9. Ficheiros produzidos
 

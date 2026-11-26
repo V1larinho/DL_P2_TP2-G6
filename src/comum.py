@@ -148,21 +148,45 @@ def csv_resultados() -> Path:
 CABECALHO_RESULTADOS = [
     "data",
     "commit",
-    "configuracao",
+    "classificador",
     "estrategia",
     "seed",
-    "fracao_rotulos",
+    "ronda",
+    "n_rotulos",
+    "fracao",
     "f1_val",
     "f1_teste",
-    "n_rotulos",
-    "tempo_s",
+    "ece",
+    "segundos",
+    "notas",
+    "n_candidatos",
+    "hash_rotulado",
+    "f1_Background",
+    "f1_CorrosionStain",
+    "f1_Crack",
+    "f1_Efflorescence",
+    "f1_ExposedBars",
+    "f1_Spallation",
 ]
 
 
 # Chave que identifica uma corrida. Repetir uma corrida com a mesma chave tem de
 # SUBSTITUIR a linha anterior (senao o resultados.csv acumula duplicados e as
 # medias do relatorio deixam de ter um sentido unico).
-CHAVE_RESULTADO = ("configuracao", "estrategia", "seed")
+CHAVE_RESULTADO = ("classificador", "estrategia", "seed", "ronda")
+
+
+def _normalizar_linha_resultado(linha: dict) -> dict:
+    """Mapeia chaves legadas (PL08) para o esquema canonico de 21 colunas."""
+    norm = dict(linha)
+    if "classificador" not in norm and "configuracao" in norm:
+        norm["classificador"] = norm.pop("configuracao")
+    if "fracao" not in norm and "fracao_rotulos" in norm:
+        norm["fracao"] = norm.pop("fracao_rotulos")
+    if "segundos" not in norm and "tempo_s" in norm:
+        norm["segundos"] = norm.pop("tempo_s")
+    norm.setdefault("ronda", "")
+    return norm
 
 
 def _trancar(caminho: Path, espera_max: float = 60.0) -> Path:
@@ -188,27 +212,28 @@ def _trancar(caminho: Path, espera_max: float = 60.0) -> Path:
 def registar_resultado(linha: dict, substituir: bool = False) -> None:
     """Acrescenta uma linha ao paper/resultados.csv, criando o cabecalho se preciso.
 
-    Com `substituir=True`, as linhas com a mesma (configuracao, estrategia, seed)
+    Com `substituir=True`, as linhas com a mesma (classificador, estrategia, seed, ronda)
     sao removidas primeiro: correr duas vezes nao duplica resultados.
     """
     f = csv_resultados()
     f.parent.mkdir(parents=True, exist_ok=True)
+    norm = _normalizar_linha_resultado(linha)
     lock = _trancar(f)
     try:
         if substituir and f.exists():
-            antigo = pd.read_csv(f)
+            antigo = pd.read_csv(f, encoding="utf-8")
             repetido = pd.Series(True, index=antigo.index)
             for c in CHAVE_RESULTADO:
-                if c in antigo.columns and c in linha:
-                    repetido &= antigo[c].astype(str) == str(linha[c])
+                if c in antigo.columns:
+                    repetido &= antigo[c].fillna("").astype(str) == str(norm.get(c, ""))
             if repetido.any():
-                antigo[~repetido].to_csv(f, index=False)
-        df = pd.DataFrame([linha])
+                antigo[~repetido].to_csv(f, index=False, encoding="utf-8")
+        df = pd.DataFrame([norm])
         for c in CABECALHO_RESULTADOS:
             if c not in df.columns:
                 df[c] = ""
         df = df[CABECALHO_RESULTADOS]
-        df.to_csv(f, mode="a", header=not f.exists(), index=False)
+        df.to_csv(f, mode="a", header=not f.exists(), index=False, encoding="utf-8")
     finally:
         try:
             lock.unlink()

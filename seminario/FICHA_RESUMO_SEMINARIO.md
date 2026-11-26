@@ -1,6 +1,6 @@
 # Ficha-resumo de 1 página — Seminário I (Tema C)
 
-> Fonte: PL08 §2.4. Entregar no Moodle até 15/11 (prazo seguro; a PL08 diz "domingo 16/11" mas 16/11/2026 é segunda-feira — ver REVISAO.md R19). Traga pronta para o ensaio da semana seguinte.
+> Fonte: PL08 §2.4. Entregar no Moodle até 15/11 (prazo seguro; a PL08 diz "domingo 16/11" mas 16/11/2026 é segunda-feira). Traga pronta para o ensaio da semana seguinte.
 
 ---
 

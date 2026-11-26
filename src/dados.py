@@ -293,8 +293,19 @@ def main(argv=None) -> int:
                 "pos_por_classe": {c: int(y[idx, i].sum()) for i, c in enumerate(C.CLASSES)},
                 "indices": idx.tolist(),
             }
-            print(f"L seed={seed}: {len(idx)} recortes, hash {info['seeds'][str(seed)]['hash']}, "
+            print(f"L (raro) seed={seed}: {len(idx)} recortes, hash {info['seeds'][str(seed)]['hash']}, "
                   f"eflorescencia={y[idx, C.CLASSES.index('Efflorescence')].sum():.0f}")
+        info["seeds_por_classe"] = {}
+        for seed in (0, 1, 2):
+            idx_pc = selecionar_L_por_classe(y, args.L, seed)
+            info["seeds_por_classe"][str(seed)] = {
+                "n": int(len(idx_pc)),
+                "hash": C.hash_indices(idx_pc),
+                "pos_por_classe": {c: int(y[idx_pc, i].sum()) for i, c in enumerate(C.CLASSES)},
+                "indices": idx_pc.tolist(),
+            }
+            print(f"L (por_classe) seed={seed}: {len(idx_pc)} recortes, hash {info['seeds_por_classe'][str(seed)]['hash']}, "
+                  f"eflorescencia={y[idx_pc, C.CLASSES.index('Efflorescence')].sum():.0f}")
         C.escrever_json(info, C.DADOS / "splits.json")
         print(f"\nescrito {C.DADOS / 'splits.json'}")
 
