@@ -1,0 +1,7 @@
+backbone,estrategia,ece_5_antes,ece_5_depois,ece_20_antes,ece_20_depois,ece_40_antes,ece_40_depois,T_20,T_40
+DINOv2 ViT-S/14 (congelado),aleatoria,0.0773,0.0814,0.051,0.052,0.0449,0.047,1.377,1.431
+DINOv2 ViT-S/14 (congelado),entropia,0.0773,0.0814,0.0432,0.049,0.0416,0.0448,1.254,1.249
+DINOv2 ViT-S/14 (congelado),margem,0.0773,0.0814,0.043,0.047,0.0408,0.0448,1.25,1.247
+DINOv2 ViT-S/14 (congelado),bald,0.0757,0.081,0.0464,0.049,0.0436,0.045,1.11,1.036
+DINOv2 ViT-S/14 (congelado),coreset,0.0773,0.0814,0.0485,0.054,0.044,0.0504,1.244,1.26
+DINOv2 ViT-S/14 (congelado),badge,0.0773,0.0814,0.0446,0.0481,0.0398,0.0442,1.214,1.248

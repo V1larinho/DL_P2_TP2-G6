@@ -1,0 +1,98 @@
+{
+  "cnn": {
+    "aleatoria": {
+      "fracao_paragem_media": 0.3241,
+      "f1_teste_na_paragem": 0.8426,
+      "f1_teste_a_40pct": 0.8521
+    },
+    "entropia": {
+      "fracao_paragem_media": 0.2657,
+      "f1_teste_na_paragem": 0.8613,
+      "f1_teste_a_40pct": 0.8714
+    },
+    "margem": {
+      "fracao_paragem_media": 0.2907,
+      "f1_teste_na_paragem": 0.8666,
+      "f1_teste_a_40pct": 0.8674
+    },
+    "bald": {
+      "fracao_paragem_media": 0.2824,
+      "f1_teste_na_paragem": 0.8603,
+      "f1_teste_a_40pct": 0.8713
+    },
+    "coreset": {
+      "fracao_paragem_media": 0.274,
+      "f1_teste_na_paragem": 0.8637,
+      "f1_teste_a_40pct": 0.8748
+    },
+    "badge": {
+      "fracao_paragem_media": 0.2574,
+      "f1_teste_na_paragem": 0.8667,
+      "f1_teste_a_40pct": 0.8721
+    }
+  },
+  "vit": {
+    "aleatoria": {
+      "fracao_paragem_media": 0.2407,
+      "f1_teste_na_paragem": 0.8639,
+      "f1_teste_a_40pct": 0.8746
+    },
+    "entropia": {
+      "fracao_paragem_media": 0.274,
+      "f1_teste_na_paragem": 0.8777,
+      "f1_teste_a_40pct": 0.8864
+    },
+    "margem": {
+      "fracao_paragem_media": 0.2657,
+      "f1_teste_na_paragem": 0.8812,
+      "f1_teste_a_40pct": 0.8912
+    },
+    "bald": {
+      "fracao_paragem_media": 0.249,
+      "f1_teste_na_paragem": 0.8847,
+      "f1_teste_a_40pct": 0.8909
+    },
+    "coreset": {
+      "fracao_paragem_media": 0.2324,
+      "f1_teste_na_paragem": 0.8793,
+      "f1_teste_a_40pct": 0.8968
+    },
+    "badge": {
+      "fracao_paragem_media": 0.2574,
+      "f1_teste_na_paragem": 0.8772,
+      "f1_teste_a_40pct": 0.8874
+    }
+  },
+  "dino": {
+    "aleatoria": {
+      "fracao_paragem_media": 0.2324,
+      "f1_teste_na_paragem": 0.8013,
+      "f1_teste_a_40pct": 0.8167
+    },
+    "entropia": {
+      "fracao_paragem_media": 0.199,
+      "f1_teste_na_paragem": 0.8205,
+      "f1_teste_a_40pct": 0.8308
+    },
+    "margem": {
+      "fracao_paragem_media": 0.2491,
+      "f1_teste_na_paragem": 0.8209,
+      "f1_teste_a_40pct": 0.8291
+    },
+    "bald": {
+      "fracao_paragem_media": 0.2157,
+      "f1_teste_na_paragem": 0.8201,
+      "f1_teste_a_40pct": 0.8353
+    },
+    "coreset": {
+      "fracao_paragem_media": 0.199,
+      "f1_teste_na_paragem": 0.8041,
+      "f1_teste_a_40pct": 0.8228
+    },
+    "badge": {
+      "fracao_paragem_media": 0.1824,
+      "f1_teste_na_paragem": 0.8014,
+      "f1_teste_a_40pct": 0.8313
+    }
+  }
+}

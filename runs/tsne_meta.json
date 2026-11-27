@@ -1,0 +1,37 @@
+{
+  "n_pool": 6438,
+  "perplexity": 30,
+  "segundos": 12.2,
+  "dispersao_20pct_seed0": {
+    "aleatoria": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.751,
+      "dispersao_std_tsne": 48.921
+    },
+    "entropia": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.309,
+      "dispersao_std_tsne": 37.9
+    },
+    "margem": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.419,
+      "dispersao_std_tsne": 37.578
+    },
+    "bald": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.436,
+      "dispersao_std_tsne": 39.289
+    },
+    "coreset": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.77,
+      "dispersao_std_tsne": 42.237
+    },
+    "badge": {
+      "n_adquiridos_20pct": 966,
+      "dist_vizinho_mais_proximo_tsne": 1.668,
+      "dispersao_std_tsne": 42.008
+    }
+  }
+}

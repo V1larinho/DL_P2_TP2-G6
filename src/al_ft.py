@@ -188,6 +188,11 @@ def corrida(nome, estrategia, seed, X, Y, df, fracao_L=0.05, fracao_K=0.025, ron
         Pt = probe.probabilidades(cab, F[te])
         np.save(destino / f"P_r{r:02d}.npy", Pt.astype(np.float32))
         np.save(destino / f"lim_r{r:02d}.npy", lim)
+        np.save(destino / f"lab_r{r:02d}.npy", np.sort(lab).astype(np.int32))
+        T_val = probe.temperatura(probe.logits_de(cab, F[va]), Y[va])
+        logits_te = probe.logits_de(cab, F[te])
+        Pt_cal = 1.0 / (1.0 + np.exp(-logits_te / max(float(T_val), 1e-3)))
+        ece_cal = ece_macro(Y[te], Pt_cal)
         pc = C.f1_por_classe(Y[te], Pt, lim)
         linhas.append({
             "backbone": nome, "estrategia": estrategia, "seed": seed, "ronda": r,
@@ -195,6 +200,8 @@ def corrida(nome, estrategia, seed, X, Y, df, fracao_L=0.05, fracao_K=0.025, ron
             "f1_val": round(C.macro_f1(Y[va], Pv, lim), 4),
             "f1_teste": round(C.macro_f1(Y[te], Pt, lim), 4),
             "ece": round(ece_macro(Y[te], Pt), 4),
+            "T_val": round(float(T_val), 3),
+            "ece_calibrado": round(float(ece_cal), 4),
             "n_candidatos": int(len(U)), "hash_rotulado": C.hash_indices(lab),
             "segundos": round(time.time() - t0, 1),
             **{f"f1_{c}": round(pc[c], 4) for c in C.CLASSES},

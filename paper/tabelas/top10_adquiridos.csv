@@ -1,0 +1,51 @@
+estrategia,idx,path,grupo,label,n_defeitos,seeds_presente,ronda_media,rank,diagnostico
+entropia,2462,classification_dataset/train/background/image_0001030_crop_0000005.png,1030,Background,1,3,1.0,1,fundo
+entropia,4700,classification_dataset/train/defects/image_0001546_crop_0000004.png,1546,Crack,1,3,1.0,2,defeito simples
+entropia,5127,classification_dataset/train/defects/image_0000355_crop_0000001.png,355,Crack|Spallation|Efflorescence|CorrosionStain,4,3,1.0,3,"multi-rótulo, rara:Eflorescência, crítica"
+entropia,5146,classification_dataset/train/defects/image_0001335_crop_0000003.png,1335,Crack|Spallation|ExposedBars,3,3,1.0,4,"multi-rótulo, crítica"
+entropia,5661,classification_dataset/train/defects/image_0000230_crop_0000001.png,230,Spallation,1,3,1.0,5,defeito simples
+entropia,5693,classification_dataset/train/defects/image_0000691_crop_0000002.png,691,Spallation,1,3,1.0,6,defeito simples
+entropia,5929,classification_dataset/train/defects/image_0000150_crop_0000003.png,150,Spallation|CorrosionStain,2,3,1.0,7,"multi-rótulo, crítica"
+entropia,6017,classification_dataset/train/defects/image_0000548_crop_0000001.png,548,Spallation|Efflorescence,2,3,1.0,8,"multi-rótulo, rara:Eflorescência"
+entropia,6585,classification_dataset/train/defects/image_0000772_crop_0000001.png,772,Spallation|ExposedBars|CorrosionStain,3,3,1.0,9,"multi-rótulo, crítica"
+entropia,1429,classification_dataset/train/background/image_0000346_crop_0000002.png,346,Background,1,3,1.33,10,fundo
+margem,2874,classification_dataset/train/defects/image_0001104_crop_0000006.png,1104,CorrosionStain,1,3,1.0,1,crítica
+margem,3398,classification_dataset/train/defects/image_0000657_crop_0000003.png,657,Crack,1,3,1.0,2,defeito simples
+margem,3759,classification_dataset/train/defects/image_0001096_crop_0000013.png,1096,Crack,1,3,1.0,3,defeito simples
+margem,4700,classification_dataset/train/defects/image_0001546_crop_0000004.png,1546,Crack,1,3,1.0,4,defeito simples
+margem,5140,classification_dataset/train/defects/image_0001083_crop_0000010.png,1083,Crack|Spallation|ExposedBars,3,3,1.0,5,"multi-rótulo, crítica"
+margem,5146,classification_dataset/train/defects/image_0001335_crop_0000003.png,1335,Crack|Spallation|ExposedBars,3,3,1.0,6,"multi-rótulo, crítica"
+margem,5540,classification_dataset/train/defects/image_0000555_crop_0000009.png,555,Efflorescence|CorrosionStain,2,3,1.0,7,"multi-rótulo, rara:Eflorescência, crítica"
+margem,5693,classification_dataset/train/defects/image_0000691_crop_0000002.png,691,Spallation,1,3,1.0,8,defeito simples
+margem,5929,classification_dataset/train/defects/image_0000150_crop_0000003.png,150,Spallation|CorrosionStain,2,3,1.0,9,"multi-rótulo, crítica"
+margem,6056,classification_dataset/train/defects/image_0000431_crop_0000004.png,431,Spallation|ExposedBars,2,3,1.0,10,"multi-rótulo, crítica"
+bald,2459,classification_dataset/train/background/image_0001030_crop_0000002.png,1030,Background,1,3,1.0,1,fundo
+bald,3312,classification_dataset/train/defects/image_0000622_crop_0000001.png,622,Crack,1,3,1.0,2,defeito simples
+bald,5388,classification_dataset/train/defects/image_0001140_crop_0000001.png,1140,Efflorescence,1,3,1.0,3,rara:Eflorescência
+bald,5737,classification_dataset/train/defects/image_0000939_crop_0000001.png,939,Spallation,1,3,1.0,4,defeito simples
+bald,5793,classification_dataset/train/defects/image_0001191_crop_0000003.png,1191,Spallation,1,3,1.0,5,defeito simples
+bald,5855,classification_dataset/train/defects/image_0001389_crop_0000010.png,1389,Spallation,1,3,1.0,6,defeito simples
+bald,6021,classification_dataset/train/defects/image_0001273_crop_0000006.png,1273,Spallation|Efflorescence,2,3,1.0,7,"multi-rótulo, rara:Eflorescência"
+bald,6427,classification_dataset/train/defects/image_0000338_crop_0000001.png,338,Spallation|ExposedBars|CorrosionStain,3,3,1.0,8,"multi-rótulo, crítica"
+bald,6522,classification_dataset/train/defects/image_0000671_crop_0000001.png,671,Spallation|ExposedBars|CorrosionStain,3,3,1.0,9,"multi-rótulo, crítica"
+bald,2479,classification_dataset/train/background/image_0001037_crop_0000002.png,1037,Background,1,3,1.33,10,fundo
+coreset,695,classification_dataset/train/background/image_0000015_crop_0000003.png,15,Background,1,3,1.0,1,fundo
+coreset,730,classification_dataset/train/background/image_0000025_crop_0000003.png,25,Background,1,3,1.0,2,fundo
+coreset,774,classification_dataset/train/background/image_0000039_crop_0000002.png,39,Background,1,3,1.0,3,fundo
+coreset,805,classification_dataset/train/background/image_0000049_crop_0000003.png,49,Background,1,3,1.0,4,fundo
+coreset,1039,classification_dataset/train/background/image_0000129_crop_0000002.png,129,Background,1,3,1.0,5,fundo
+coreset,1217,classification_dataset/train/background/image_0000195_crop_0000005.png,195,Background,1,3,1.0,6,fundo
+coreset,1218,classification_dataset/train/background/image_0000196_crop_0000001.png,196,Background,1,3,1.0,7,fundo
+coreset,1228,classification_dataset/train/background/image_0000202_crop_0000001.png,202,Background,1,3,1.0,8,fundo
+coreset,1229,classification_dataset/train/background/image_0000202_crop_0000002.png,202,Background,1,3,1.0,9,fundo
+coreset,1329,classification_dataset/train/background/image_0000303_crop_0000002.png,303,Background,1,3,1.0,10,fundo
+badge,2924,classification_dataset/train/defects/image_0001268_crop_0000006.png,1268,CorrosionStain,1,3,1.67,1,crítica
+badge,5783,classification_dataset/train/defects/image_0001162_crop_0000001.png,1162,Spallation,1,3,1.67,2,defeito simples
+badge,6864,classification_dataset/train/defects/image_0001328_crop_0000001.png,1328,Spallation|ExposedBars|CorrosionStain,3,3,1.67,3,"multi-rótulo, crítica"
+badge,2869,classification_dataset/train/defects/image_0001063_crop_0000010.png,1063,CorrosionStain,1,3,2.0,4,crítica
+badge,3203,classification_dataset/train/defects/image_0000528_crop_0000001.png,528,Crack,1,3,2.0,5,defeito simples
+badge,5015,classification_dataset/train/defects/image_0001344_crop_0000004.png,1344,Crack|ExposedBars,2,3,2.0,6,"multi-rótulo, crítica"
+badge,5558,classification_dataset/train/defects/image_0001276_crop_0000002.png,1276,Efflorescence|ExposedBars|CorrosionStain,3,3,2.0,7,"multi-rótulo, rara:Eflorescência, crítica"
+badge,6177,classification_dataset/train/defects/image_0001218_crop_0000004.png,1218,Spallation|ExposedBars,2,3,2.0,8,"multi-rótulo, crítica"
+badge,3296,classification_dataset/train/defects/image_0000613_crop_0000003.png,613,Crack,1,3,2.33,9,defeito simples
+badge,3687,classification_dataset/train/defects/image_0001059_crop_0000001.png,1059,Crack,1,3,2.33,10,defeito simples

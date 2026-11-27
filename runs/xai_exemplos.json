@@ -1,0 +1,100 @@
+{
+  "exemplos": [
+    {
+      "idx": 5127,
+      "path": "classification_dataset/train/defects/image_0000355_crop_0000001.png",
+      "label": "Crack|Spallation|Efflorescence|CorrosionStain",
+      "classe_foco": "Efflorescence",
+      "descricao": "Eflorescência (classe rara)",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.0,
+        "CorrosionStain": 0.999,
+        "Crack": 0.996,
+        "Efflorescence": 0.998,
+        "ExposedBars": 0.002,
+        "Spallation": 0.384
+      }
+    },
+    {
+      "idx": 5929,
+      "path": "classification_dataset/train/defects/image_0000150_crop_0000003.png",
+      "label": "Spallation|CorrosionStain",
+      "classe_foco": "CorrosionStain",
+      "descricao": "Mancha de Corrosão (crítica)",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.0,
+        "CorrosionStain": 1.0,
+        "Crack": 0.005,
+        "Efflorescence": 0.011,
+        "ExposedBars": 0.104,
+        "Spallation": 0.933
+      }
+    },
+    {
+      "idx": 5146,
+      "path": "classification_dataset/train/defects/image_0001335_crop_0000003.png",
+      "label": "Crack|Spallation|ExposedBars",
+      "classe_foco": "ExposedBars",
+      "descricao": "Armadura Exposta (crítica)",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.0,
+        "CorrosionStain": 0.005,
+        "Crack": 0.9,
+        "Efflorescence": 0.0,
+        "ExposedBars": 0.87,
+        "Spallation": 0.968
+      }
+    },
+    {
+      "idx": 4700,
+      "path": "classification_dataset/train/defects/image_0001546_crop_0000004.png",
+      "label": "Crack",
+      "classe_foco": "Crack",
+      "descricao": "Fissura",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.0,
+        "CorrosionStain": 0.0,
+        "Crack": 0.999,
+        "Efflorescence": 0.0,
+        "ExposedBars": 0.0,
+        "Spallation": 0.009
+      }
+    },
+    {
+      "idx": 5661,
+      "path": "classification_dataset/train/defects/image_0000230_crop_0000001.png",
+      "label": "Spallation",
+      "classe_foco": "Spallation",
+      "descricao": "Delaminação",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.0,
+        "CorrosionStain": 0.0,
+        "Crack": 0.001,
+        "Efflorescence": 0.0,
+        "ExposedBars": 0.0,
+        "Spallation": 1.0
+      }
+    },
+    {
+      "idx": 6585,
+      "path": "classification_dataset/train/defects/image_0000772_crop_0000001.png",
+      "label": "Spallation|ExposedBars|CorrosionStain",
+      "classe_foco": "CorrosionStain",
+      "descricao": "Multi-rótulo complexo",
+      "estrategia_top": "entropia",
+      "probs_cnn": {
+        "Background": 0.002,
+        "CorrosionStain": 0.997,
+        "Crack": 0.013,
+        "Efflorescence": 0.003,
+        "ExposedBars": 0.972,
+        "Spallation": 0.99
+      }
+    }
+  ]
+}

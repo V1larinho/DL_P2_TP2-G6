@@ -116,6 +116,7 @@ def corrida(
     dedup_grupo: bool = False,
     raiz_saida: Path | None = None,
     estratificacao: str = "por_classe",
+    registar: bool = True,
 ) -> pd.DataFrame:
     pool = np.flatnonzero(df.split.values == "train")
     va = np.flatnonzero(df.split.values == "val")
@@ -143,6 +144,11 @@ def corrida(
         # a partir daqui. Guardar so a metrica impediria qualquer IC honesto.
         np.save(destino / f"P_r{r:02d}.npy", Pt.astype(np.float32))
         np.save(destino / f"lim_r{r:02d}.npy", lim)
+        np.save(destino / f"lab_r{r:02d}.npy", np.sort(lab).astype(np.int32))
+        T_val = probe.temperatura(probe.logits_de(modelo, F[va]), Y[va])
+        logits_te = probe.logits_de(modelo, F[te])
+        Pt_cal = 1.0 / (1.0 + np.exp(-logits_te / max(float(T_val), 1e-3)))
+        ece_cal = ece_macro(Y[te], Pt_cal)
         f1v = C.macro_f1(Y[va], Pv, lim)
         f1t = C.macro_f1(Y[te], Pt, lim)
         pc = C.f1_por_classe(Y[te], Pt, lim)
@@ -164,6 +170,8 @@ def corrida(
                 "f1_val": round(f1v, 4),
                 "f1_teste": round(f1t, 4),
                 "ece": round(ece_macro(Y[te], Pt), 4),
+                "T_val": round(float(T_val), 3),
+                "ece_calibrado": round(float(ece_cal), 4),
                 "n_candidatos": int(len(cand)),
                 "hash_rotulado": C.hash_indices(lab),
                 "segundos": round(time.time() - t0, 1),
@@ -191,21 +199,22 @@ def corrida(
     # Uma linha por corrida no registo do PL08 (§P8.7): a corrida inteira fica
     # resumida pelo ultimo ponto da curva. `substituir=True` garante que repetir
     # a mesma (estrategia, seed) atualiza a linha em vez de a duplicar.
-    C.registar_resultado(
-        {
-            "data": time.strftime("%Y-%m-%d %H:%M"),
-            "commit": C.commit_atual(),
-            "configuracao": f"al/{estrategia}",
-            "estrategia": estrategia,
-            "seed": seed,
-            "fracao_rotulos": round(float(res.fracao.iloc[-1]), 4),
-            "f1_val": round(float(res.f1_val.iloc[-1]), 4),
-            "f1_teste": round(float(res.f1_teste.iloc[-1]), 4),
-            "n_rotulos": int(res.n_rotulos.iloc[-1]),
-            "tempo_s": round(float(res.segundos.sum()), 1),
-        },
-        substituir=True,
-    )
+    if registar:
+        C.registar_resultado(
+            {
+                "data": time.strftime("%Y-%m-%d %H:%M"),
+                "commit": C.commit_atual(),
+                "configuracao": f"al/{estrategia}",
+                "estrategia": estrategia,
+                "seed": seed,
+                "fracao_rotulos": round(float(res.fracao.iloc[-1]), 4),
+                "f1_val": round(float(res.f1_val.iloc[-1]), 4),
+                "f1_teste": round(float(res.f1_teste.iloc[-1]), 4),
+                "n_rotulos": int(res.n_rotulos.iloc[-1]),
+                "tempo_s": round(float(res.segundos.sum()), 1),
+            },
+            substituir=True,
+        )
     print(
         f"  {estrategia:<10} seed={seed}  F1: {res.f1_teste.iloc[0]:.3f} -> {res.f1_teste.iloc[-1]:.3f}  "
         f"(n {res.n_rotulos.iloc[0]} -> {res.n_rotulos.iloc[-1]})  {res.segundos.sum():.0f}s"

@@ -1,0 +1,56 @@
+{
+  "V5_fugas": 0,
+  "V1_L0_hashes": {
+    "dino": {
+      "seed0": "6beb78078217abad",
+      "seed1": "fd3f93f592dc459b",
+      "seed2": "cb9ed0c432648e99"
+    },
+    "cnn": {
+      "seed0": "6beb78078217abad",
+      "seed1": "fd3f93f592dc459b",
+      "seed2": "cb9ed0c432648e99"
+    },
+    "vit": {
+      "seed0": "6beb78078217abad",
+      "seed1": "fd3f93f592dc459b",
+      "seed2": "cb9ed0c432648e99"
+    }
+  },
+  "V2_pool_completo": {
+    "tamanhos": {
+      "aleatoria": 6438,
+      "entropia": 6438,
+      "margem": 6438,
+      "bald": 6438,
+      "coreset": 6438,
+      "badge": 6438
+    },
+    "teto_f1_s0": 0.8296
+  },
+  "V3_determinismo": {
+    "hashes": [
+      "6beb78078217abad",
+      "451a1abff4491de2",
+      "950fd081bc50d1f7"
+    ],
+    "f1_teste": [
+      0.7525,
+      0.7597,
+      0.7897
+    ]
+  },
+  "V6_IA4_BADGE": {
+    "grad_emb_shape": [
+      6119,
+      2304
+    ],
+    "K_igual_U_selecionados": 6119,
+    "deterministico": true,
+    "diversidade_cosseno_emb_badge": 0.6034,
+    "diversidade_cosseno_emb_entropia": 0.6209,
+    "diversidade_cosseno_emb_aleatoria": 0.5785,
+    "diversidade_cosseno_grad_badge": 0.9892,
+    "diversidade_cosseno_grad_entropia": 0.9732
+  }
+}
