@@ -862,7 +862,8 @@ def resumo() -> int:
     print(f"anotacoes: {len(df)}  recortes distintos: {df.path.nunique()}  anotador(es): {df.anotador.unique().tolist()}")
     print(f"tempo por recorte: mediana {df.segundos.median():.1f}s  media {df.segundos.mean():.1f}s  "
           f"p90 {df.segundos.quantile(0.9):.1f}s")
-    print(f"rotulos marcados por recorte: {(df.rotulos.fillna('').str.count(chr(124)) + 1).mean():.2f}")
+    n_rot_por_recorte = df.rotulos.fillna("").apply(lambda s: len([x for x in str(s).split("|") if x]))
+    print(f"rotulos marcados por recorte: {n_rot_por_recorte.mean():.2f}")
     if df.path.duplicated().any():
         a = df.drop_duplicates("path", keep="first").set_index("path").rotulos
         b = df.drop_duplicates("path", keep="last").set_index("path").rotulos

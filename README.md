@@ -115,23 +115,25 @@ Todos programam, todos escrevem e **todos** têm de saber explicar qualquer part
 ## 6. Estrutura
 
 ```
-DL_P2_TP2-G6/
+DL_P2_TP2-G6/          # pasta local: DL_P2_TP2-G1/
   README.md            # este ficheiro: problema, dados, licenças, execução, estado
   PROTOCOLO.md         # protocolo experimental (contrato científico do projeto)
   AI_LOG.md            # registo do uso de IA (todos os membros)
   requirements.txt
-  configs/             # configurações YAML por experiência: estratégia, seed, L e K
+  configs/             # configurações YAML por experiência e Emenda 1 (emenda1_*.yaml)
   data/                # FORA DO GIT: recortes; splits.csv e splits.json no git
   src/                 # comum.py, dados.py, extrair.py, probe.py, baseline.py, al.py (DINOv2),
-                       # backbones.py + al_ft.py (CNN/ViT com fine-tune), avaliar.py,
-                       # redundancia.py, app.py (Gradio: fila de anotação)
-  seminario/           # ficha-resumo (1 pág.), plano detalhado e slides pitch
+                       # backbones.py + al_ft.py (CNN/ViT fine-tune), avaliar.py, calibrar.py,
+                       # enviesamento.py, xai.py, redundancia.py, inferencia.py, app.py (Gradio P2-D3)
+  seminario/           # ficha-resumo (1 pág.), plano detalhado, pitch D1 e guião P2-D5
   notebooks/           # exploração — nenhum resultado final nasce aqui
-  runs/                # embeddings (.npy, FORA do git) + JSON/CSV de cada corrida (no git)
-  paper/               # resultados.csv (276 corridas), tabelas prontas e figuras
-  docs/                # P2-D1.pdf (proposta), DATASETS, DRONE, RESULTADOS, RESUMO_EXECUTIVO
-  scripts/             # contar_codebrim.py, sanidade_knn.py, registar_corridas.py, gerar_pdf_p2d1.py,
-                       # afinar_ft.py (hiperparâmetros do fine-tune), comparar_backbones.py
+  runs/                # embeddings (.npy/.npz/.pt FORA do git) + JSON/CSV de cada corrida (no git)
+  paper/               # resultados.csv (1 092 linhas), referencias.bib, leituras/ (10 fichas),
+                       # tabelas/ (Tabelas 1–3 + top10), figuras/ (fig1..5 + calibracao + amostra), relatorio.{md,pdf}
+  docs/                # P2-D1.pdf, DATASETS, DRONE, RESULTADOS, RESUMO_EXECUTIVO, questoes/ (PL06..PL11, TemaC)
+  scripts/             # contar_codebrim.py, sanidade_knn.py, verificar_protocolo.py, inspecionar_recortes.py,
+                       # afinar_ft.py, comparar_backbones.py, gerar_resultados_csv.py, exportar_modelo.py,
+                       # verificar_app_vs_notebook.py, testar_app.py, capturar_fig5_app.py, gerar_pdf_*.py
 ```
 
 ## 7. Como executar
@@ -146,13 +148,21 @@ python scripts/sanidade_knn.py                 # sanidade do extrator: k-NN 0,70
 python src/baseline.py --experiencia ambos     # teto (100%) e L-só (5%)
 python src/al.py --seeds 0 1 2 --saida runs/al_porclasse   # DINOv2: 6 estratégias × 3 seeds
 python src/avaliar.py --B 400                  # Tabelas 1–3 + figura com IC (um backbone; ver --raiz)
-python scripts/registar_corridas.py            # reconstrói as linhas de AL no resultados.csv
+python scripts/verificar_protocolo.py          # V1, V2, V3, V5, V6 (BADGE)
+python scripts/inspecionar_recortes.py         # grelha 6x5 de validação visual (amostra_classes.png)
+python src/enviesamento.py                     # Tabela 2 completa, composição L, top-10, regra de paragem
+python src/calibrar.py                         # Tabela 3 completa (T-scaling DINOv2 + GPU CNN/ViT)
+python src/xai.py                              # Grad-CAM CNN, atenção [CLS] DINOv2 e t-SNE do pool
+python paper/figuras/fig1.py && python paper/figuras/fig2.py && python paper/figuras/fig3.py && python paper/figuras/fig4.py
+python scripts/gerar_resultados_csv.py         # reconstrói paper/resultados.csv (1 092 linhas, 21 colunas)
 python src/redundancia.py                      # τ de quase-duplicados (eixo drone)
-python src/app.py --fila 40                    # fila de anotação por incerteza
-python src/app.py --servir                     # app Gradio (pip install gradio)
-python scripts/exportar_modelo.py               # PL10: treina a cabeça final (100% treino) -> modelos/cabeca_vits14.pt (fora do git: *.pt)
+python src/app.py --fila 40                    # fila de anotação por incerteza (L por_classe)
+python scripts/exportar_modelo.py              # PL10/P2-D3: cabeça final + T* + limiar OOD -> modelos/cabeca_vits14.pt
 python scripts/verificar_app_vs_notebook.py    # PL10: app == pipeline de treino em 5 imagens de validação (< 1e-5)
-python src/app.py --classificar                # PL10: classificador + incerteza + vizinhos (usa src/inferencia.py)
+python scripts/testar_app.py                   # suite P2-D3 (OOD, 6 estratégias, re-treino, fatiamento, lote)
+python src/app.py --servir                     # app Gradio P2-D3 completa (3 abas)
+python src/app.py --classificar                # PL10: classificador + incerteza + vizinhos + OOD
+python scripts/gerar_pdf_relatorio.py          # compila paper/relatorio.md -> paper/relatorio.pdf
 ```
 
 Cada corrida demora ~2,5 min por estratégia em CPU (20 núcleos, 3 threads por processo);
@@ -227,11 +237,11 @@ Tabela 3 (calibração) em [`paper/tabelas/`](paper/tabelas/); figura em
 | 22/10 | PL06 — repositório, tabela 2.1, guia de segmentação, app v0 | **concluído** |
 | 27/10 | Dados medidos, embeddings DINOv2, teto, 18 corridas de AL, avaliação com IC, app de anotação | **concluído** — ver [`docs/RESULTADOS.md`](docs/RESULTADOS.md) |
 | 29/10 | **P2-D1** — proposta oficial (2 páginas no Moodle + pitch de 5 min) | **concluído** — ver [`docs/P2-D1.pdf`](docs/P2-D1.pdf) |
-| 05/11 | PL08 — `src/dados.py`, baseline, planeamento do seminário | **em curso** |
+| 05/11 | PL08 — `src/dados.py`, baseline, planeamento do seminário | **concluído** |
 | 12–16/11 | **Emenda 1** — CNN, ViT e DINOv2 com as mesmas 6 estratégias, L 5% por classe, 54 corridas na GPU | **concluído** — ver [`docs/RESUMO_ALTERACOES.md`](docs/RESUMO_ALTERACOES.md) |
-| 15/11 | Ficha-resumo de 1 página (Moodle) | **atualizada** com os 3 backbones |
-| 17/11 | **P2-D2** — Seminário I (Temas A, B, C), 25 min + 5 min | **a ser feito** (em preparação) |
-| 03/12 | **P2-D3** — protótipo/aplicação (tag `v1-D3`) | planeado |
-| 17/12 | **P2-D4** — avaliação final, Tabelas 1–3 | planeado |
-| 04/01 | Relatório + repositório + `AI_LOG.md` | planeado |
-| 05/01 · 07/01 | **P2-D5** apresentação · defesa individual | planeado |
+| 15/11 | Ficha-resumo de 1 página (Moodle) | **concluído** — [`seminario/FICHA_RESUMO_SEMINARIO.pdf`](seminario/FICHA_RESUMO_SEMINARIO.pdf) atualizado com 3 backbones |
+| 17/11 | **P2-D2** — Seminário I (Temas A, B, C), 25 min + 5 min | guião pronto ([`seminario/plano_seminario.md`](seminario/plano_seminario.md)) · apresentação presencial |
+| 26–27/11 | **PL10 / PL11 / P2-D3** — inferência, auto-auditoria, app 3 abas (loop AL, OOD, fatiamento, Fig. 5), V1–V6 | **concluído (código/testes)** — pendente teste presencial com outro grupo (PL10 §2.3), revisão de repo alheio (PL11 §2.2) e `git tag v1-D3` |
+| 27/11 | **P2-D4** — enviesamento, top-10, calibração T-scaling (GPU), Grad-CAM/DINOv2/t-SNE, Figs 1–4, `resultados.csv` | **concluído** — [`paper/tabelas/`](paper/tabelas/), [`paper/figuras/`](paper/figuras/) |
+| 27/11 | **P2-D5 (artigo e materiais)** — `paper/relatorio.{md,pdf}`, 10 fichas, `referencias.bib`, `P2-D5_apresentacao.md`, `AI_LOG.md` | **concluído (aguarda revisão final/tag `v2-final` e vídeo plano B)** |
+| 05/01 · 07/01 | **P2-D5** apresentação · defesa individual | guião pronto — apresentação e defesa oral presenciais |
