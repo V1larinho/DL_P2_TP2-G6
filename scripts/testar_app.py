@@ -53,7 +53,17 @@ def main() -> int:
     fatias = inferencia.fatiar_imagem(C.caminho_imagem(df.path.iloc[va[0]]), grelha=2)
     assert len(fatias) == 4, len(fatias)
 
-    print("\n3) Teste do loop AL da app (6 estrategias, 6.a classe Spallation, re-treino rapido)...")
+    p_xai = C.caminho_imagem(df.path.iloc[va[0]])
+    z_ref = modelo.embedding(p_xai)
+    z_hook, mapa = modelo.embedding_e_atencao(p_xai)
+    assert np.allclose(z_ref, z_hook, atol=1e-5), "embedding_e_atencao divergiu de embedding"
+    assert mapa.shape == (inferencia.TAMANHO, inferencia.TAMANHO)
+    assert float(mapa.min()) >= -1e-6 and float(mapa.max()) <= 1.0 + 1e-6
+    overlay = inferencia.sobrepor_atencao(p_xai, mapa)
+    assert overlay.dtype == np.uint8 and overlay.ndim == 3 and overlay.shape[2] == 3
+    print(f"   mapa de atencao DINOv2 OK: shape={mapa.shape}, overlay={overlay.shape}")
+
+    print("\n3) Teste do loop AL da app (6 estrategias, 6.a classe Spallation, saltar/desfazer/persistir, re-treino)...")
     sess = app.criar_sessao(estrategia="entropia", k=10, seed=0)
     m_teste = app.probe.treinar(F, Y, sess["lab"], seed=0, **app.HIPER)
     for est in app.ESTRATEGIAS_APP:
@@ -76,6 +86,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_csv = Path(tmp) / "anotacoes_teste.csv"
+        tmp_estado = Path(tmp) / "estado_teste.json"
         # Anota 3 recortes; o 1.o marca explicitamente apenas a 6.a classe (Spallation)
         # para confirmar que o antigo bug `vals[:-1]` nao volta a acontecer.
         sess, _ = app.registar_anotacao_sessao(
@@ -90,22 +101,48 @@ def main() -> int:
         anot_df = pd.read_csv(tmp_csv)
         assert anot_df.iloc[0]["rotulos"] == "Spallation", f"6.a classe falhou: {anot_df.iloc[0]['rotulos']!r}"
 
+        # Testa Saltar (avanca cursor sem alterar len(lab)) e Desfazer (reverte ultima linha do CSV e L)
+        n_lab_antes_saltar = len(sess["lab"])
+        cur_antes_saltar = sess["cursor"]
+        sess, _ = app.saltar_anotacao_sessao(sess)
+        assert sess["cursor"] == cur_antes_saltar + 1 and len(sess["lab"]) == n_lab_antes_saltar
+
+        idx_ultimo_anot = int(sess["pilha_undo"][-1]["idx"])
+        sess, msg_undo = app.desfazer_ultima_anotacao(sess, caminho_csv=tmp_csv)
+        anot_apos_undo = pd.read_csv(tmp_csv)
+        assert len(anot_apos_undo) == 2, f"esperava 2 linhas apos desfazer, obtive {len(anot_apos_undo)}"
+        assert len(sess["lab"]) == n_lab_antes_saltar - 1
+        assert idx_ultimo_anot not in set(sess["lab"].tolist()), msg_undo
+
+        # Persistencia de estado em disco
+        app.salvar_estado_sessao(sess, tmp_estado)
+        sess_base = app.criar_sessao(estrategia="entropia", k=10, seed=0)
+        sess_rest = app.carregar_estado_sessao(sess_base, tmp_estado)
+        assert sess_rest["ronda"] == sess["ronda"]
+        assert sess_rest["cursor"] == sess["cursor"]
+        assert np.array_equal(sess_rest["lab"], sess["lab"])
+        assert np.allclose(sess_rest["Y_sessao"], sess["Y_sessao"])
+        print("   saltar, desfazer e persistencia JSON OK.")
+
     n_antes = len(sess["lab"])
     sess, msg, dt = app.retreinar_sessao(sess, estrategia="bald", k=10)
     assert dt < 25.0, f"re-treino lento demais: {dt:.2f}s"
     assert len(sess["historico"]) == 2 and sess["ronda"] == 1
     assert n_antes == len(sess["lab"])
+    assert len(sess["pilha_undo"]) == 0
     fig1 = app.figura_curva_val(sess["historico"])
     fig2 = app.figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
     assert fig1 is not None and fig2 is not None
     print(f"   re-treino concluido em {dt:.2f}s | {msg}")
 
-    print("\n4) Teste de priorizacao de lote externo (5 recortes)...")
+    print("\n4) Teste de priorizacao de lote externo ligado ao conjunto L vivo (5 recortes)...")
     caminhos_val = [C.caminho_imagem(df.path.iloc[i]) for i in va[:5]]
     for est in ("entropia", "coreset", "badge"):
-        df_lote, gal = app.priorizar_lote_imagens(caminhos_val, estrategia=est, k=4)
+        df_lote, gal = app.priorizar_lote_imagens(
+            caminhos_val, estrategia=est, k=4, lab_atual=sess["lab"], Y_atual=sess["Y_sessao"]
+        )
         assert len(df_lote) == 4 and len(gal) == 4
-    print("   lote externo OK.")
+    print("   lote externo ligado a L OK.")
     print("\n[OK] Todos os testes da app P2-D3 passaram.")
     return 0
 

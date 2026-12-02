@@ -19,6 +19,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -35,6 +36,7 @@ from dados import escolher_L  # noqa: E402
 
 FILA = C.RUNS / "fila_anotacao.csv"
 ANOT = C.RUNS / "anotacoes.csv"
+ESTADO_SESSAO = C.RUNS / "sessao_al_estado.json"
 
 AVISO_PROTOTIPO = (
     "Protótipo experimental; previsões de um classificador de recortes treinado no "
@@ -323,8 +325,21 @@ def criar_sessao(estrategia: str = "entropia", k: int = 15, seed: int = 0) -> di
         "fila": fila_df,
         "cursor": 0,
         "historico": historico,
+        "pilha_undo": [],
         "t0": time.time(),
     }
+
+
+def _clonar_sessao_base(sessao_base: dict) -> dict:
+    copia = dict(sessao_base)
+    copia["Y_sessao"] = sessao_base["Y_orig"].copy()
+    copia["lab"] = sessao_base["lab"].copy()
+    copia["limiares"] = sessao_base["limiares"].copy()
+    copia["fila"] = sessao_base["fila"].copy()
+    copia["historico"] = [dict(h) for h in sessao_base["historico"]]
+    copia["pilha_undo"] = [dict(u) for u in sessao_base.get("pilha_undo", [])]
+    copia["t0"] = time.time()
+    return copia
 
 
 def registar_anotacao_sessao(
@@ -338,7 +353,7 @@ def registar_anotacao_sessao(
     fila = sessao["fila"]
     i = sessao["cursor"]
     if i >= len(fila):
-        return sessao, "Fila terminada — clique em 'Re-treinar cabeça' ou 'Gerar / Atualizar fila'."
+        return sessao, "Fila terminada — clique em 'Re-treinar cabeça agora' ou 'Atualizar fila'."
 
     r = fila.iloc[i]
     dt = max(0.1, time.time() - sessao["t0"])
@@ -348,13 +363,18 @@ def registar_anotacao_sessao(
 
     escolhidas = [c for c, v in zip(C.CLASSES, rotulos_bools) if bool(v)]
     idx_global = int(r["idx"])
+    estava_em_lab = bool(idx_global in set(sessao["lab"].tolist()))
+    y_antes = sessao["Y_sessao"][idx_global].tolist()
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    cursor_antes = int(i)
+
     # Atualiza o vetor de rotulos da sessao com a anotacao humana real (todas as 6 classes)
     sessao["Y_sessao"][idx_global] = np.array([1.0 if bool(v) else 0.0 for v in rotulos_bools], dtype=np.float32)
     sessao["lab"] = np.union1d(sessao["lab"], np.array([idx_global], dtype=int))
     sessao["novos_desde_treino"] += 1
 
     linha = {
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "timestamp": ts,
         "ordem": int(r["ordem"]),
         "path": r["path"],
         "grupo": r["grupo"],
@@ -366,6 +386,18 @@ def registar_anotacao_sessao(
     caminho_csv.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([linha]).to_csv(caminho_csv, mode="a", header=not caminho_csv.exists(), index=False, encoding="utf-8")
 
+    sessao.setdefault("pilha_undo", []).append(
+        {
+            "cursor": cursor_antes,
+            "ordem": int(r["ordem"]),
+            "idx": idx_global,
+            "path": str(r["path"]),
+            "timestamp": ts,
+            "estava_em_lab": estava_em_lab,
+            "y_antes": y_antes,
+        }
+    )
+
     fila.loc[i, "anotado"] = 1
     sessao["cursor"] = i + 1
     msg = (
@@ -374,6 +406,111 @@ def registar_anotacao_sessao(
         f"(pendentes para re-treino: {sessao['novos_desde_treino']})."
     )
     return sessao, msg
+
+
+def saltar_anotacao_sessao(sessao: dict) -> tuple[dict, str]:
+    """Avanca o cursor sem gravar nem adicionar o recorte ao conjunto L."""
+    fila = sessao["fila"]
+    i = int(sessao["cursor"])
+    if i >= len(fila):
+        return sessao, "Fila terminada — clique em 'Re-treinar cabeça agora' ou 'Atualizar fila'."
+    ordem = int(fila.iloc[i]["ordem"])
+    sessao["cursor"] = i + 1
+    return sessao, f"⏭️ Recorte #{ordem} saltado (não adicionado a L)."
+
+
+def desfazer_ultima_anotacao(sessao: dict, caminho_csv: Path = ANOT) -> tuple[dict, str]:
+    """Reverte a ultima anotacao desta ronda em memoria e remove a linha correspondente do CSV."""
+    pilha = sessao.get("pilha_undo", [])
+    if not pilha:
+        return sessao, "Nada a desfazer nesta ronda."
+    entry = pilha.pop()
+    idx_global = int(entry["idx"])
+    sessao["Y_sessao"][idx_global] = np.asarray(entry["y_antes"], dtype=np.float32)
+    if not entry["estava_em_lab"]:
+        sessao["lab"] = sessao["lab"][sessao["lab"] != idx_global]
+    sessao["novos_desde_treino"] = max(0, int(sessao["novos_desde_treino"]) - 1)
+    cursor_antes = int(entry["cursor"])
+    sessao["cursor"] = cursor_antes
+    if 0 <= cursor_antes < len(sessao["fila"]):
+        sessao["fila"].loc[cursor_antes, "anotado"] = 0
+
+    if caminho_csv.exists():
+        try:
+            df_csv = pd.read_csv(caminho_csv)
+            if len(df_csv) > 0:
+                ultima = df_csv.iloc[-1]
+                if (
+                    str(ultima.get("path", "")) == str(entry["path"])
+                    and str(ultima.get("timestamp", "")) == str(entry["timestamp"])
+                ):
+                    df_csv.iloc[:-1].to_csv(caminho_csv, index=False, encoding="utf-8")
+        except Exception:
+            pass
+
+    return sessao, f"↩️ Última anotação desfeita (recorte #{int(entry['ordem'])} reposto)."
+
+
+def salvar_estado_sessao(sessao: dict, caminho: Path = ESTADO_SESSAO) -> None:
+    """Persiste o estado mutavel da sessao AL em JSON para sobreviver a refresh."""
+    y_overrides = {}
+    Y_orig = sessao["Y_orig"]
+    Y_sessao = sessao["Y_sessao"]
+    for idx in sessao["lab"]:
+        ii = int(idx)
+        if not np.array_equal(Y_sessao[ii], Y_orig[ii]):
+            y_overrides[str(ii)] = [float(v) for v in Y_sessao[ii].tolist()]
+
+    payload = {
+        "ronda": int(sessao["ronda"]),
+        "novos_desde_treino": int(sessao["novos_desde_treino"]),
+        "estrategia": str(sessao["estrategia"]),
+        "k": int(sessao["k"]),
+        "seed": int(sessao["seed"]),
+        "cursor": int(sessao["cursor"]),
+        "lab": [int(x) for x in sessao["lab"].tolist()],
+        "limiares": [float(x) for x in np.asarray(sessao["limiares"]).tolist()],
+        "temperatura": float(sessao["temperatura"]),
+        "historico": sessao["historico"],
+        "fila": sessao["fila"].to_dict(orient="records"),
+        "pilha_undo": sessao.get("pilha_undo", []),
+        "y_overrides": y_overrides,
+    }
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    Path(caminho).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+def carregar_estado_sessao(sessao_base: dict, caminho: Path = ESTADO_SESSAO) -> dict:
+    """Restaura estado persistido se existir e for valido; caso contrario devolve copia limpa."""
+    sess = _clonar_sessao_base(sessao_base)
+    p = Path(caminho)
+    if not p.exists():
+        return sess
+    try:
+        dados = json.loads(p.read_text(encoding="utf-8"))
+        sess["ronda"] = int(dados["ronda"])
+        sess["novos_desde_treino"] = int(dados["novos_desde_treino"])
+        sess["estrategia"] = str(dados["estrategia"])
+        sess["k"] = int(dados["k"])
+        sess["seed"] = int(dados["seed"])
+        sess["cursor"] = int(dados["cursor"])
+        sess["lab"] = np.asarray(dados["lab"], dtype=int)
+        sess["limiares"] = np.asarray(dados["limiares"], dtype=np.float32)
+        sess["temperatura"] = float(dados["temperatura"])
+        sess["historico"] = list(dados["historico"])
+        cols_fila = ["ordem", "idx", "path", "grupo", "incerteza", "razao", "previsto_oculto", "anotado"]
+        fila_df = pd.DataFrame(dados.get("fila", []))
+        if fila_df.empty:
+            fila_df = pd.DataFrame(columns=cols_fila)
+        elif "previsto_oculto" in fila_df.columns:
+            fila_df["previsto_oculto"] = fila_df["previsto_oculto"].fillna("")
+        sess["fila"] = fila_df
+        sess["pilha_undo"] = list(dados.get("pilha_undo", []))
+        for k_idx, vec in dados.get("y_overrides", {}).items():
+            sess["Y_sessao"][int(k_idx)] = np.asarray(vec, dtype=np.float32)
+        return sess
+    except Exception:
+        return _clonar_sessao_base(sessao_base)
 
 
 def retreinar_sessao(sessao: dict, estrategia: str | None = None, k: int | None = None) -> tuple[dict, str, float]:
@@ -416,6 +553,7 @@ def retreinar_sessao(sessao: dict, estrategia: str | None = None, k: int | None 
     sessao["cursor"] = 0
     novos = sessao["novos_desde_treino"]
     sessao["novos_desde_treino"] = 0
+    sessao["pilha_undo"] = []
     sessao["historico"].append(
         {
             "ronda": ronda_nova,
@@ -438,7 +576,14 @@ def _caminho_arquivo(a) -> str:
     return str(getattr(a, "path", getattr(a, "name", a)))
 
 
-def priorizar_lote_imagens(arquivos, estrategia: str = "entropia", k: int = 10, seed: int = 0):
+def priorizar_lote_imagens(
+    arquivos,
+    estrategia: str = "entropia",
+    k: int = 10,
+    seed: int = 0,
+    lab_atual: np.ndarray | None = None,
+    Y_atual: np.ndarray | None = None,
+):
     """Recebe um lote de imagens externas sem rotulos e devolve fila ordenada com razao e alerta OOD."""
     import inferencia
     import torch
@@ -449,14 +594,19 @@ def priorizar_lote_imagens(arquivos, estrategia: str = "entropia", k: int = 10, 
     F, Y, df = carregar_caracteristicas()
     pool = np.flatnonzero(df.split.values == "train")
     Fp = F[pool]
-    lab0 = pool[escolher_L(Y[pool], 0.05, seed, modo="por_classe")]
+    Y_ref = Y_atual if Y_atual is not None else Y
+    lab_ref = (
+        np.sort(np.asarray(lab_atual, dtype=int))
+        if (lab_atual is not None and len(lab_atual) > 0)
+        else pool[escolher_L(Y_ref[pool], 0.05, seed, modo="por_classe")]
+    )
 
     m_base = None
     if estrategia in ("bald", "badge"):
         antigo_t = torch.get_num_threads()
         torch.set_num_threads(min(3, max(1, antigo_t)))
         try:
-            m_base = probe.treinar(F, Y, lab0, seed=seed, **HIPER, dropout=(0.2 if estrategia == "bald" else 0.0))
+            m_base = probe.treinar(F, Y_ref, lab_ref, seed=seed, **HIPER, dropout=(0.2 if estrategia == "bald" else 0.0))
         finally:
             torch.set_num_threads(antigo_t)
 
@@ -476,8 +626,8 @@ def priorizar_lote_imagens(arquivos, estrategia: str = "entropia", k: int = 10, 
     n_k = min(int(k), len(caminhos))
 
     if estrategia == "coreset":
-        # k-center greedy contra L0 do treino
-        dmin = ((Fc[:, None, :] - F[lab0][None, :, :]) ** 2).sum(-1).min(1)
+        # k-center greedy contra L atual (ou L0)
+        dmin = ((Fc[:, None, :] - F[lab_ref][None, :, :]) ** 2).sum(-1).min(1)
         ordem_loc = []
         scores_ord = []
         d_atual = dmin.copy()
@@ -605,22 +755,33 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     "Anotar os recortes prioritários e clicar em **Re-treinar cabeça** atualiza a curva em validação e a composição de `L` em segundos."
                 )
                 with gr.Row():
-                    est_dd = gr.Dropdown(choices=ESTRATEGIAS_APP, value="entropia", label="Estratégia de aquisição")
-                    k_sl = gr.Slider(5, 40, value=15, step=1, label="Orçamento da ronda (K recortes)")
-                    rev_cb = gr.Checkbox(value=revelar, label="Revelar sugestão do modelo (teste de ancoragem)")
-                    anot_tb = gr.Textbox(value=anotador, label="ID do anotador")
-                    btn_fila = gr.Button("🔄 Gerar / Atualizar fila", variant="secondary")
+                    est_dd = gr.Dropdown(choices=ESTRATEGIAS_APP, value="entropia", label="Estratégia de aquisição", scale=2)
+                    k_sl = gr.Slider(5, 40, value=15, step=1, label="Orçamento da ronda (K)", scale=2)
+                    rev_cb = gr.Checkbox(value=revelar, label="Revelar sugestão (teste ancoragem)", scale=2)
+                    anot_tb = gr.Textbox(value=anotador, label="Anotador", scale=1)
+                    btn_fila = gr.Button("🔄 Atualizar fila", variant="secondary", scale=1)
+                    btn_reset = gr.Button("🗑️ Reiniciar sessão", variant="stop", scale=1)
 
                 with gr.Row():
-                    img_anot = gr.Image(type="filepath", label="Recorte prioritário a anotar", height=320)
-                    with gr.Column():
+                    with gr.Column(scale=5):
+                        img_anot = gr.Image(type="filepath", label="Recorte prioritário a anotar", height=340)
                         nota_md = gr.Markdown("")
                         razao_md = gr.Markdown("")
+                    with gr.Column(scale=5):
                         gr.Markdown("### Patologias presentes neste recorte:")
-                        caixas = [gr.Checkbox(label=NOMES_CLASSES_PT[c]) for c in C.CLASSES]
+                        caixas: list = [None] * len(C.CLASSES)
                         with gr.Row():
-                            btn_gravar = gr.Button("💾 Gravar e Próximo", variant="primary")
-                            btn_retreinar = gr.Button("🔁 Re-treinar cabeça agora (~1 s)", variant="secondary")
+                            with gr.Column():
+                                for idx_c in (0, 2, 4):
+                                    caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
+                            with gr.Column():
+                                for idx_c in (1, 3, 5):
+                                    caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
+                        with gr.Row():
+                            btn_gravar = gr.Button("💾 Gravar e Próximo", variant="primary", scale=2)
+                            btn_saltar = gr.Button("⏭️ Saltar", variant="secondary", scale=1)
+                            btn_desfazer = gr.Button("↩️ Desfazer último", variant="secondary", scale=1)
+                        btn_retreinar = gr.Button("🔁 Re-treinar cabeça agora (~1 s)", variant="secondary")
                         estado_op_md = gr.Markdown("")
 
                 with gr.Row():
@@ -630,17 +791,18 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         label="Composição de L vs Pool",
                     )
 
-                with gr.Row():
-                    df_fila_ui = gr.Dataframe(
-                        value=_renderizar_passo_anotacao(sessao_base, revelar)[-1],
-                        label="Fila 'anotar a seguir' (K recortes com razão)",
-                        interactive=False,
-                    )
-                    df_comp_ui = gr.Dataframe(
-                        value=tabela_composicao_L(sessao_base["Y_sessao"], sessao_base["lab"], sessao_base["pool"]),
-                        label="Contagens no conjunto rotulado L",
-                        interactive=False,
-                    )
+                with gr.Accordion("📋 Fila 'anotar a seguir' e contagens de L", open=False):
+                    with gr.Row():
+                        df_fila_ui = gr.Dataframe(
+                            value=_renderizar_passo_anotacao(sessao_base, revelar)[-1],
+                            label="Fila 'anotar a seguir' (K recortes com razão)",
+                            interactive=False,
+                        )
+                        df_comp_ui = gr.Dataframe(
+                            value=tabela_composicao_L(sessao_base["Y_sessao"], sessao_base["lab"], sessao_base["pool"]),
+                            label="Contagens no conjunto rotulado L",
+                            interactive=False,
+                        )
 
                 def on_gerar_fila(sess_leve, est, k_val, rev):
                     sess = _hidratar(sess_leve)
@@ -663,12 +825,30 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         seed=sess["seed"] + sess["ronda"], limiares=lim, temperatura=T,
                     )
                     sess["cursor"] = 0
+                    salvar_estado_sessao(sess)
                     passo = _renderizar_passo_anotacao(sess, rev)
                     return (_desidratar(sess), f"Fila atualizada ({len(sess['fila'])} recortes, estratégia `{est}`).") + passo
 
                 def on_gravar(sess_leve, rev, anot, *vals):
                     sess = _hidratar(sess_leve)
                     sess, msg = registar_anotacao_sessao(sess, list(vals), revelar=bool(rev), anotador=anot)
+                    salvar_estado_sessao(sess)
+                    passo = _renderizar_passo_anotacao(sess, bool(rev))
+                    fig_c = figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    return (_desidratar(sess), msg, fig_c, tab_c) + passo
+
+                def on_saltar(sess_leve, rev):
+                    sess = _hidratar(sess_leve)
+                    sess, msg = saltar_anotacao_sessao(sess)
+                    salvar_estado_sessao(sess)
+                    passo = _renderizar_passo_anotacao(sess, bool(rev))
+                    return (_desidratar(sess), msg) + passo
+
+                def on_desfazer(sess_leve, rev):
+                    sess = _hidratar(sess_leve)
+                    sess, msg = desfazer_ultima_anotacao(sess)
+                    salvar_estado_sessao(sess)
                     passo = _renderizar_passo_anotacao(sess, bool(rev))
                     fig_c = figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
                     tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
@@ -677,11 +857,37 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                 def on_retreinar(sess_leve, est, k_val, rev):
                     sess = _hidratar(sess_leve)
                     sess, msg, _ = retreinar_sessao(sess, estrategia=est, k=int(k_val))
+                    salvar_estado_sessao(sess)
                     passo = _renderizar_passo_anotacao(sess, bool(rev))
                     fig_curva = figura_curva_val(sess["historico"])
                     fig_c = figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
                     tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
                     return (_desidratar(sess), msg, fig_curva, fig_c, tab_c) + passo
+
+                def on_reset(rev):
+                    ESTADO_SESSAO.unlink(missing_ok=True)
+                    sess = _clonar_sessao_base(sessao_base)
+                    passo = _renderizar_passo_anotacao(sess, bool(rev))
+                    fig_curva = figura_curva_val(sess["historico"])
+                    fig_c = figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    return (
+                        _desidratar(sess),
+                        "🗑️ Sessão reiniciada para a Ronda 0 (L0 5% por classe).",
+                        sess["estrategia"],
+                        sess["k"],
+                        fig_curva,
+                        fig_c,
+                        tab_c,
+                    ) + passo
+
+                def on_carregar(rev):
+                    sess = carregar_estado_sessao(sessao_base)
+                    passo = _renderizar_passo_anotacao(sess, bool(rev))
+                    fig_curva = figura_curva_val(sess["historico"])
+                    fig_c = figura_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
+                    return (_desidratar(sess), sess["estrategia"], sess["k"], fig_curva, fig_c, tab_c) + passo
 
                 saidas_passo = [img_anot] + caixas + [nota_md, razao_md, df_fila_ui]
                 btn_fila.click(on_gerar_fila, [sessao_state, est_dd, k_sl, rev_cb], [sessao_state, estado_op_md] + saidas_passo)
@@ -690,12 +896,27 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     [sessao_state, rev_cb, anot_tb] + caixas,
                     [sessao_state, estado_op_md, plot_comp, df_comp_ui] + saidas_passo,
                 )
+                btn_saltar.click(on_saltar, [sessao_state, rev_cb], [sessao_state, estado_op_md] + saidas_passo)
+                btn_desfazer.click(
+                    on_desfazer,
+                    [sessao_state, rev_cb],
+                    [sessao_state, estado_op_md, plot_comp, df_comp_ui] + saidas_passo,
+                )
                 btn_retreinar.click(
                     on_retreinar,
                     [sessao_state, est_dd, k_sl, rev_cb],
                     [sessao_state, estado_op_md, plot_curva, plot_comp, df_comp_ui] + saidas_passo,
                 )
-                app.load(lambda sess_leve, rev: _renderizar_passo_anotacao(_hidratar(sess_leve), rev), [sessao_state, rev_cb], saidas_passo)
+                btn_reset.click(
+                    on_reset,
+                    [rev_cb],
+                    [sessao_state, estado_op_md, est_dd, k_sl, plot_curva, plot_comp, df_comp_ui] + saidas_passo,
+                )
+                app.load(
+                    on_carregar,
+                    [rev_cb],
+                    [sessao_state, est_dd, k_sl, plot_curva, plot_comp, df_comp_ui] + saidas_passo,
+                )
 
             # ---------------- Aba 2: Classificador + Fatiamento + OOD ----------------
             with gr.Tab("2. Classificador & Inspeção (OOD + Fatiamento)"):
@@ -707,6 +928,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         btn_analisar = gr.Button("Analisar imagem", variant="primary")
                     with gr.Column():
                         saida_lbl = gr.Label(num_top_classes=6, label="Probabilidades calibradas (multi-rótulo)")
+                        img_xai = gr.Image(label="Mapa de atenção DINOv2 ([CLS] → patches)", height=240)
                         resumo_clf_md = gr.Markdown()
                 tabela_fatias_ui = gr.Dataframe(label="Previsão por fatia (quando grelha > 1)", interactive=False)
                 galeria_clf = gr.Gallery(label="Vizinhos de treino mais semelhantes / fatias", columns=6, height=210)
@@ -715,10 +937,11 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     import inferencia as inf
 
                     if img is None:
-                        return {}, "Carregue uma imagem.", pd.DataFrame(), []
+                        return {}, None, "Carregue uma imagem.", pd.DataFrame(), []
                     g = int(grelha)
                     if g <= 1:
-                        z = modelo_inf.embedding(img)
+                        z, mapa = modelo_inf.embedding_e_atencao(img)
+                        xai_img = inf.sobrepor_atencao(img, mapa)
                         p = modelo_inf.prever_calibrado_de_embedding(z)
                         ood = modelo_inf.avaliar_ood(img, z, Fp_treino)
                         decididas = modelo_inf.decidir(p)
@@ -743,20 +966,23 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                              "|".join(NOMES_CLASSES_PT[c] for c in dados_fixos["df"].label.values[dados_fixos["pool"][j]].split("|")))
                             for j in viz
                         ]
-                        return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p)}, txt, pd.DataFrame(), galeria
+                        return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p)}, xai_img, txt, pd.DataFrame(), galeria
 
                     fatias = inf.fatiar_imagem(img, grelha=g)
                     linhas_f = []
                     galeria_f = []
                     p_max = np.zeros(C.N_CLASSES, dtype=np.float32)
-                    ents_f = []
+                    ent_top = -1.0
+                    crop_top = fatias[0][1]
                     for nome_f, crop in fatias:
                         zf = modelo_inf.embedding(crop)
                         pf = modelo_inf.prever_calibrado_de_embedding(zf)
                         oodf = modelo_inf.avaliar_ood(crop, zf, Fp_treino)
                         entf = float(probe.incerteza_entropia(pf[None])[0])
                         p_max = np.maximum(p_max, pf)
-                        ents_f.append(entf)
+                        if entf > ent_top:
+                            ent_top = entf
+                            crop_top = crop
                         decf = [NOMES_CLASSES_PT[c] for c in modelo_inf.decidir(pf)]
                         linhas_f.append(
                             {
@@ -768,29 +994,41 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         )
                         galeria_f.append((crop, f"{nome_f} · ent={entf:.3f}"))
                     df_f = pd.DataFrame(linhas_f).sort_values("Entropia", ascending=False)
+                    _, mapa_top = modelo_inf.embedding_e_atencao(crop_top)
+                    xai_img = inf.sobrepor_atencao(crop_top, mapa_top)
                     txt = (
                         f"**Modo fatiamento {g}×{g}:** {len(fatias)} fatias analisadas; "
-                        f"maior entropia em **{df_f.iloc[0]['Fatia']}** (`{df_f.iloc[0]['Entropia']:.3f}`)."
+                        f"maior entropia em **{df_f.iloc[0]['Fatia']}** (`{df_f.iloc[0]['Entropia']:.3f}`, exibida no mapa XAI)."
                     )
-                    return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p_max)}, txt, df_f, galeria_f
+                    return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p_max)}, xai_img, txt, df_f, galeria_f
 
-                btn_analisar.click(on_analisar, [entrada_clf, grelha_sl], [saida_lbl, resumo_clf_md, tabela_fatias_ui, galeria_clf])
+                btn_analisar.click(on_analisar, [entrada_clf, grelha_sl], [saida_lbl, img_xai, resumo_clf_md, tabela_fatias_ui, galeria_clf])
 
             # ---------------- Aba 3: Lote Sem Rótulos ----------------
             with gr.Tab("3. Priorizar Lote Sem Rótulos"):
-                gr.Markdown("Carregue um lote de recortes sem rótulos; a app ordena o que anotar a seguir com a razão e sinalização OOD.")
+                gr.Markdown("Carregue um lote de recortes sem rótulos; a app ordena o que anotar a seguir usando o conjunto `L` ativo da Aba 1.")
                 with gr.Row():
                     lote_files = gr.File(file_count="multiple", file_types=["image"], label="Lote de recortes sem rótulos")
                     with gr.Column():
                         lote_est = gr.Dropdown(choices=ESTRATEGIAS_APP, value="entropia", label="Estratégia")
                         lote_k = gr.Slider(1, 30, value=10, step=1, label="Orçamento K")
                         btn_lote = gr.Button("Ordenar lote", variant="primary")
+                        lote_info_md = gr.Markdown("Usa o conjunto rotulado `L` vivo da Aba 1.")
                 lote_df = gr.Dataframe(label="Fila ordenada 'anotar a seguir'", interactive=False)
                 lote_gal = gr.Gallery(label="Recortes prioritários", columns=5, height=200)
+
+                def on_lote(sess_leve, arqs, est, kv):
+                    sess = _hidratar(sess_leve)
+                    df_lote, gal = priorizar_lote_imagens(
+                        arqs, est, int(kv), lab_atual=sess["lab"], Y_atual=sess["Y_sessao"]
+                    )
+                    info = f"Priorização ligada ao conjunto ativo `L` (**|L|={len(sess['lab'])}** recortes · Ronda {sess['ronda']} · estratégia `{est}`)."
+                    return df_lote, gal, info
+
                 btn_lote.click(
-                    lambda arqs, est, kv: priorizar_lote_imagens(arqs, est, int(kv)),
-                    [lote_files, lote_est, lote_k],
-                    [lote_df, lote_gal],
+                    on_lote,
+                    [sessao_state, lote_files, lote_est, lote_k],
+                    [lote_df, lote_gal, lote_info_md],
                 )
 
     app.launch(share=share, server_port=porta)

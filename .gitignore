@@ -17,6 +17,7 @@ runs/**
 !runs/**/*.csv
 runs/al_ft_rapido/
 runs/baseline_ft_rapido/
+runs/sessao_al_estado.json
 
 # ---- Pesos e matrizes ----
 *.npy
@@ -31,6 +32,7 @@ runs/baseline_ft_rapido/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+.gradio/
 .venv/
 venv/
 *.egg-info/

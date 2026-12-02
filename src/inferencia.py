@@ -58,6 +58,36 @@ def fatiar_imagem(img, grelha: int = 2) -> list[tuple[str, object]]:
     return fatias
 
 
+def sobrepor_atencao(img, mapa_224: np.ndarray, alpha: float = 0.45) -> np.ndarray:
+    """Sobrepoe o mapa de atencao normalizado (224x224) sobre a imagem original em RGB uint8."""
+    import matplotlib
+    from PIL import Image
+
+    pil = _para_pil(img)
+    w, h = pil.size
+    maior = max(w, h)
+    if maior < 224:
+        escala = 224.0 / max(1, maior)
+    elif maior > 448:
+        escala = 448.0 / maior
+    else:
+        escala = 1.0
+    w_disp = max(1, int(round(w * escala)))
+    h_disp = max(1, int(round(h * escala)))
+    if (w_disp, h_disp) != (w, h):
+        pil = pil.resize((w_disp, h_disp), Image.Resampling.BICUBIC)
+
+    mapa_u8 = (np.clip(mapa_224, 0.0, 1.0) * 255.0).astype(np.uint8)
+    mapa_disp = (
+        np.asarray(Image.fromarray(mapa_u8).resize((w_disp, h_disp), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+    )
+    cmap = matplotlib.colormaps["inferno"]
+    heat_rgb = cmap(mapa_disp)[..., :3].astype(np.float32)
+    orig_rgb = np.asarray(pil, dtype=np.float32) / 255.0
+    mistura = (1.0 - float(alpha)) * orig_rgb + float(alpha) * heat_rgb
+    return (np.clip(mistura, 0.0, 1.0) * 255.0).astype(np.uint8)
+
+
 class Classificador:
     """Extrator DINOv2 congelado + cabeca linear. Instanciar UMA vez por processo."""
 
@@ -98,6 +128,45 @@ class Classificador:
             f = self.extrator(self.preprocessar(img))
             f = f / f.norm(dim=1, keepdim=True).clamp_min(1e-12)
         return f.numpy()[0]
+
+    def embedding_e_atencao(self, img) -> tuple[np.ndarray, np.ndarray]:
+        """Devolve embedding L2-normalizado e mapa 224x224 [0,1] da atencao [CLS]->patches do DINOv2."""
+        torch = self.torch
+        import torch.nn.functional as Fnn
+
+        captura: dict = {}
+        ultimo_bloco = self.extrator.blocks[-1]
+
+        def pre_hook(_m, inp):
+            captura["x_in"] = inp[0].detach()
+
+        h = ultimo_bloco.attn.register_forward_pre_hook(pre_hook)
+        try:
+            x = self.preprocessar(img)
+            with torch.no_grad():
+                f = self.extrator(x)
+                f = f / f.norm(dim=1, keepdim=True).clamp_min(1e-12)
+                x_in = captura["x_in"]
+                attn_mod = ultimo_bloco.attn
+                B, N, D = x_in.shape
+                qkv = attn_mod.qkv(x_in).reshape(B, N, 3, attn_mod.num_heads, D // attn_mod.num_heads)
+                qkv = qkv.permute(2, 0, 3, 1, 4)
+                q, k = qkv[0], qkv[1]
+                q = attn_mod.q_norm(q) if hasattr(attn_mod, "q_norm") else q
+                k = attn_mod.k_norm(k) if hasattr(attn_mod, "k_norm") else k
+                attn = (q @ k.transpose(-2, -1)) * attn_mod.scale
+                attn = attn.softmax(dim=-1)
+                prefix = getattr(self.extrator, "num_prefix_tokens", 1)
+                cls_attn = attn[0, :, 0, prefix:].mean(dim=0)
+                lado = int(round(np.sqrt(cls_attn.shape[0])))
+                mapa = cls_attn.reshape(1, 1, lado, lado)
+                mapa_up = Fnn.interpolate(mapa, size=(TAMANHO, TAMANHO), mode="bicubic", align_corners=False)[0, 0].numpy()
+                mapa_up = mapa_up - mapa_up.min()
+                if mapa_up.max() > 1e-8:
+                    mapa_up = mapa_up / mapa_up.max()
+            return f.numpy()[0], mapa_up.astype(np.float32)
+        finally:
+            h.remove()
 
     def logits_de_embedding(self, z: np.ndarray) -> np.ndarray:
         torch = self.torch
