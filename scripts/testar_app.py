@@ -143,6 +143,36 @@ def main() -> int:
         )
         assert len(df_lote) == 4 and len(gal) == 4
     print("   lote externo ligado a L OK.")
+
+    print("\n5) Teste do modo empresarial automatico (Aba 1: demo 6 fotos, grelha 2x2, Raio-X, CSV e casos de uso)...")
+    assert len(app.CASOS_USO) >= 5
+    txt_cs = app.texto_estrategia("coreset")
+    assert "DINOv2" in txt_cs and "congelado" in txt_cs, txt_cs
+
+    demo_paths = app.exemplos_demonstracao(df, va)
+    assert len(demo_paths) == 6, len(demo_paths)
+    dados_fixos_teste = {"F": F, "Y_orig": Y, "df": df, "pool": pool, "va": va}
+    with tempfile.TemporaryDirectory() as tmp_auto:
+        csv_auto1 = Path(tmp_auto) / "rel1.csv"
+        res1 = app.analisar_dataset_automatico(
+            demo_paths, estrategia="bald", k=4, grelha=1, lab_atual=sess["lab"], Y_atual=sess["Y_sessao"], caminho_csv=csv_auto1
+        )
+        assert len(res1["itens"]) == 6
+        assert len(res1["df"]) == 4 and len(res1["galeria"]) == 4
+        assert csv_auto1.exists() and len(pd.read_csv(csv_auto1)) == 6
+        probs_d, xai_d, det_md, df_z1, viz_gal = app.inspecionar_item_detalhe(res1["itens"][0], modelo, dados_fixos_teste, Fp)
+        assert len(probs_d) == C.N_CLASSES and xai_d is not None and df_z1.empty and len(viz_gal) == 6
+        assert "Prioridade" in det_md
+
+        csv_auto2 = Path(tmp_auto) / "rel2.csv"
+        res2 = app.analisar_dataset_automatico(
+            demo_paths[:2], estrategia="entropia", k=2, grelha=2, lab_atual=sess["lab"], Y_atual=sess["Y_sessao"], caminho_csv=csv_auto2
+        )
+        assert len(res2["itens"]) == 2
+        _, xai2, _, df_z2, _ = app.inspecionar_item_detalhe(res2["itens"][0], modelo, dados_fixos_teste, Fp)
+        assert xai2 is not None and len(df_z2) == 4
+    print("   modo automatico (1x1, 2x2, Raio-X, CSV e casos de uso) OK.")
+
     print("\n[OK] Todos os testes da app P2-D3 passaram.")
     return 0
 

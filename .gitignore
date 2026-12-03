@@ -18,6 +18,7 @@ runs/**
 runs/al_ft_rapido/
 runs/baseline_ft_rapido/
 runs/sessao_al_estado.json
+runs/relatorio_lote_ultimo.csv
 
 # ---- Pesos e matrizes ----
 *.npy
