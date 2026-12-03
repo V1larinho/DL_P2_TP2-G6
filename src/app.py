@@ -12,7 +12,7 @@ de um piloto com N anotacoes — nao um estudo ergonomico formal.
 
 Uso:
   python src/app.py --fila 40            # gera runs/fila_anotacao.csv (L por_classe)
-  python src/app.py --servir             # abre a app Gradio completa (P2-D3, 3 abas)
+  python src/app.py --servir             # abre a app Gradio completa (P2-D3)
   python src/app.py --classificar        # PL10: classificador + vizinhos + OOD
   python src/app.py --resumo             # le runs/anotacoes.csv e resume custo/acordo
 """
@@ -52,6 +52,96 @@ NOMES_CLASSES_PT = {
 
 ESTRATEGIAS_APP = ["entropia", "margem", "bald", "coreset", "badge", "aleatoria"]
 
+# --------------------------------------------------------------------------------------
+# Informação para o utilizador (botão "i" e recomendação de estratégia)
+# --------------------------------------------------------------------------------------
+MODELO_NOME = "DINOv2 ViT-S/14"
+ESTRATEGIA_RECOMENDADA = "bald"
+
+INFO_ESTRATEGIAS = {
+    "aleatoria": {
+        "nome": "Aleatória",
+        "o_que": "Escolhe os recortes ao acaso. Serve de ponto de comparação para as restantes estratégias.",
+    },
+    "entropia": {
+        "nome": "Entropia",
+        "o_que": "Escolhe os recortes em que o modelo está mais indeciso, ou seja, onde não consegue decidir com confiança que defeitos existem.",
+    },
+    "margem": {
+        "nome": "Margem",
+        "o_que": "Escolhe os recortes em que o modelo está mais perto de mudar de opinião entre «tem defeito» e «não tem defeito».",
+    },
+    "bald": {
+        "nome": "BALD",
+        "o_que": "Pede ao modelo várias previsões ligeiramente diferentes para o mesmo recorte e escolhe aqueles em que essas previsões mais discordam, isto é, o que o modelo ainda não aprendeu bem.",
+    },
+    "coreset": {
+        "nome": "CoreSet",
+        "o_que": "Escolhe recortes muito diferentes dos que já foram anotados, para cobrir toda a variedade de imagens.",
+    },
+    "badge": {
+        "nome": "BADGE",
+        "o_que": "Junta as duas ideias: escolhe recortes incertos e ao mesmo tempo variados, evitando anotar imagens muito parecidas entre si.",
+    },
+}
+
+ESTRATEGIAS_DD = [
+    (INFO_ESTRATEGIAS[e]["nome"] + ("  ⭐ recomendada" if e == ESTRATEGIA_RECOMENDADA else ""), e)
+    for e in ESTRATEGIAS_APP
+]
+
+INFO_K_CURTA = "Quantos recortes a app propõe de cada vez. Depois de os anotar, o modelo é atualizado e a app escolhe os seguintes."
+
+
+def texto_estrategia(est: str) -> str:
+    """Frase curta mostrada por baixo da seleção de estratégia (sem formatação a negrito)."""
+    i = INFO_ESTRATEGIAS.get(est)
+    if i is None:
+        return ""
+    rec = INFO_ESTRATEGIAS[ESTRATEGIA_RECOMENDADA]["nome"]
+    if est == ESTRATEGIA_RECOMENDADA:
+        return f"⭐ {rec} é a estratégia recomendada para este modelo ({MODELO_NOME})."
+    return f"Para este modelo ({MODELO_NOME}), a estratégia recomendada é a {rec} ⭐."
+
+
+def html_info() -> str:
+    """Botão redondo com um 'i' que abre/fecha um painel (sem JavaScript; estilos inline)."""
+    li = []
+    for e in ESTRATEGIAS_APP:
+        i = INFO_ESTRATEGIAS[e]
+        estrela = " ⭐ <i>recomendada</i>" if e == ESTRATEGIA_RECOMENDADA else ""
+        li.append(f"<li style='margin-bottom:8px'><b>{i['nome']}</b>{estrela}<br>{i['o_que']}</li>")
+    lista = "".join(li)
+    rec = INFO_ESTRATEGIAS[ESTRATEGIA_RECOMENDADA]["nome"]
+    return f"""
+<details style="margin:4px 0 8px 0;">
+  <summary title="Informação sobre o modelo e as estratégias" style="
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      width:30px;height:30px;border-radius:50%;background:#2563eb;color:#fff;
+      font:italic 700 17px Georgia,serif;user-select:none;list-style:none;">i</summary>
+  <div style="margin-top:8px;padding:14px 18px;border:1px solid var(--border-color-primary,#ccc);
+      border-radius:10px;background:var(--background-fill-secondary,#f6f6f6);
+      color:var(--body-text-color,#222);line-height:1.45;font-size:14px;max-width:980px;">
+    <p style="margin:0 0 6px 0;font-size:15px"><b>Modelo utilizado: {MODELO_NOME}</b></p>
+    <ul style="margin:0 0 12px 18px;padding:0">
+      <li>O {MODELO_NOME} é um modelo de visão já pré-treinado que «lê» cada imagem e a converte em números.
+          Esta parte fica fixa; só uma camada final simples é treinada para reconhecer os defeitos.</li>
+      <li>Foi escolhido porque essa camada final re-treina em cerca de um segundo. Assim, pode anotar,
+          re-treinar e ver o modelo melhorar logo a seguir. Outros modelos testados no projeto
+          (uma CNN e um Transformer) demoram horas a treinar e não cabem numa aplicação interativa.</li>
+    </ul>
+    <p style="margin:0 0 6px 0;font-size:15px"><b>Estratégias: que recorte anotar a seguir</b></p>
+    <ul style="margin:0 0 12px 18px;padding:0">{lista}</ul>
+    <p style="margin:0 0 6px 0;font-size:15px"><b>Recortes por ronda</b></p>
+    <p style="margin:0 0 10px 0">Os recortes por ronda são quantos recortes a app propõe anotar de cada vez.
+       Depois de os anotar, o modelo é atualizado e a app escolhe os seguintes. Com poucos recortes o modelo
+       atualiza-se mais vezes; com muitos há menos interrupções.</p>
+    <p style="margin:0;font-size:13px;opacity:.85">⭐ Para este modelo, a {rec} é a estratégia recomendada.</p>
+  </div>
+</details>
+"""
+
+
 
 def _descrever_razao(
     estrategia: str,
@@ -60,25 +150,29 @@ def _descrever_razao(
     ent: float,
     score_val: float,
 ) -> str:
-    """Gera explicacao legivel da prioridade do recorte (incerteza/diversidade + classe rara/critica)."""
-    bases = {
-        "entropia": f"Alta entropia multi-rótulo ({ent:.3f})",
-        "margem": f"Margem mínima ao limiar (|p−0,5|={max(0.0, -score_val):.3f})",
-        "bald": f"Desacordo epistémico BALD ({score_val:.4f})",
-        "coreset": f"Máxima distância ao conjunto L (CoreSet d²={score_val:.3f})",
-        "badge": f"Incerteza + diversidade de gradiente (BADGE ‖g‖={score_val:.2f})",
-        "aleatoria": "Amostragem aleatória (controlo)",
+    """Frase simples sobre porque este recorte foi escolhido (nao revela o que o modelo preve)."""
+    frases = {
+        "entropia": "O modelo está muito indeciso sobre este recorte.",
+        "margem": "O modelo está quase a mudar de opinião sobre este recorte.",
+        "bald": "As várias previsões do modelo discordam muito entre si neste recorte.",
+        "coreset": "Este recorte é muito diferente dos que já foram anotados.",
+        "badge": "Este recorte é incerto e diferente dos já anotados.",
+        "aleatoria": "Escolhido ao acaso.",
     }
-    partes = [bases.get(estrategia, estrategia)]
+    return frases.get(estrategia, estrategia)
+
+
+def _dica_modelo(probs: np.ndarray, limiares: np.ndarray) -> str:
+    """Frase sobre a patologia de que o modelo suspeita (so mostrada quando a sugestao esta revelada)."""
     p_efl = float(probs[C.CLASSES.index("Efflorescence")])
     p_cor = float(probs[C.CLASSES.index("CorrosionStain")])
     p_exp = float(probs[C.CLASSES.index("ExposedBars")])
     if p_efl >= max(0.20, float(limiares[C.CLASSES.index("Efflorescence")]) * 0.8):
-        partes.append(f"classe rara provável: Eflorescência ({p_efl:.0%})")
-    elif max(p_cor, p_exp) >= 0.25:
+        return "O modelo suspeita de Eflorescência, uma patologia pouco frequente nos dados."
+    if max(p_cor, p_exp) >= 0.25:
         crit = "Corrosão" if p_cor >= p_exp else "Armadura Exposta"
-        partes.append(f"patologia crítica provável: {crit} ({max(p_cor, p_exp):.0%})")
-    return " · ".join(partes)
+        return f"O modelo suspeita de {crit}, uma patologia crítica."
+    return ""
 
 
 def _selecionar_fila(
@@ -99,7 +193,7 @@ def _selecionar_fila(
         raise ValueError(f"estrategia invalida: {estrategia}")
     if len(cand) == 0:
         return pd.DataFrame(
-            columns=["ordem", "idx", "path", "grupo", "incerteza", "razao", "previsto_oculto", "anotado"]
+            columns=["ordem", "idx", "path", "grupo", "incerteza", "razao", "dica_modelo", "previsto_oculto", "anotado"]
         )
     rng = np.random.default_rng(seed)
     n_escolher = min(int(n), len(cand))
@@ -165,6 +259,7 @@ def _selecionar_fila(
                 "grupo": df.grupo.values[idx],
                 "incerteza": round(float(sc), 4),
                 "razao": _descrever_razao(estrategia, probs, limiares, float(ent), float(sc)),
+                "dica_modelo": _dica_modelo(probs, limiares),
                 "previsto_oculto": prev,
                 "anotado": 0,
             }
@@ -230,9 +325,9 @@ def tabela_composicao_L(Y_sessao: np.ndarray, lab: np.ndarray, pool: np.ndarray)
         linhas.append(
             {
                 "Classe": NOMES_CLASSES_PT.get(c, c),
-                "Em L (n)": cnt_l,
-                "% em L": round(100.0 * cnt_l / max(1, len(lab)), 1),
-                "% no Pool": round(100.0 * cnt_p / max(1, len(pool)), 1),
+                "Já anotados (n)": cnt_l,
+                "% nos já anotados": round(100.0 * cnt_l / max(1, len(lab)), 1),
+                "% em todos os recortes": round(100.0 * cnt_p / max(1, len(pool)), 1),
             }
         )
     return pd.DataFrame(linhas)
@@ -253,7 +348,7 @@ def figura_curva_val(historico: list[dict]):
         ax.annotate(f"R{h['ronda']}", (h["fracao"] * 100, h["f1_val"]), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=8)
     ax.set_xlabel("Fração do pool rotulada (%)")
     ax.set_ylabel("Macro-F1 na validação")
-    ax.set_title("Curva de desempenho na validação (tempo real)")
+    ax.set_title("Evolução do modelo")
     ax.grid(alpha=0.25)
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -271,13 +366,13 @@ def figura_composicao_L(Y_sessao: np.ndarray, lab: np.ndarray, pool: np.ndarray)
     ax = fig.add_subplot(111)
     y_pos = np.arange(len(df_comp))
     h = 0.36
-    ax.barh(y_pos - h / 2, df_comp["% no Pool"], height=h, color="#94a3b8", label="Pool total")
-    ax.barh(y_pos + h / 2, df_comp["% em L"], height=h, color="#2563eb", label=f"Conjunto L (n={len(lab)})")
+    ax.barh(y_pos - h / 2, df_comp["% em todos os recortes"], height=h, color="#94a3b8", label="Todos os recortes")
+    ax.barh(y_pos + h / 2, df_comp["% nos já anotados"], height=h, color="#2563eb", label=f"Já anotados (n={len(lab)})")
     ax.set_yticks(y_pos)
     ax.set_yticklabels(df_comp["Classe"], fontsize=8)
     ax.invert_yaxis()
     ax.set_xlabel("Frequência de positivos (%)")
-    ax.set_title("Composição do conjunto rotulado L")
+    ax.set_title("Recortes já anotados vs. todos os recortes")
     ax.grid(axis="x", alpha=0.25)
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -338,7 +433,7 @@ def registar_anotacao_sessao(
     fila = sessao["fila"]
     i = sessao["cursor"]
     if i >= len(fila):
-        return sessao, "Fila terminada — clique em 'Re-treinar cabeça' ou 'Gerar / Atualizar fila'."
+        return sessao, "Fila terminada — clique em 'Atualizar o modelo' ou 'Gerar / Atualizar fila'."
 
     r = fila.iloc[i]
     dt = max(0.1, time.time() - sessao["t0"])
@@ -426,7 +521,7 @@ def retreinar_sessao(sessao: dict, estrategia: str | None = None, k: int | None 
         }
     )
     msg = (
-        f"🔁 Cabeça re-treinada em **{dt:.2f}s** (Ronda {ronda_nova} · |L|={len(sessao['lab'])} · "
+        f"🔁 Modelo atualizado em **{dt:.2f}s** (Ronda {ronda_nova} · |L|={len(sessao['lab'])} · "
         f"Macro-F1 val={f1_val:.4f} · T*={T:.2f}). Nova fila de {len(fila_nova)} recortes gerada."
     )
     return sessao, msg, dt
@@ -515,8 +610,11 @@ def priorizar_lote_imagens(arquivos, estrategia: str = "entropia", k: int = 10, 
         dec = [NOMES_CLASSES_PT[c] for c in modelo.decidir(P_cal[i])]
         ood = oods[i]
         razao = _descrever_razao(estrategia, P_cal[i], modelo.limiares, float(ents[i]), float(sc))
+        dica = _dica_modelo(P_cal[i], modelo.limiares)
+        if dica:
+            razao += " " + dica
         if ood["ood"]:
-            razao = "⚠️ FORA DA DISTRIBUIÇÃO — " + razao
+            razao = "⚠️ IMAGEM DIFERENTE DAS DE TREINO — " + razao
         nome_arq = Path(str(caminhos[i])).name
         linhas.append(
             {
@@ -524,7 +622,7 @@ def priorizar_lote_imagens(arquivos, estrategia: str = "entropia", k: int = 10, 
                 "Ficheiro": nome_arq,
                 "Defeitos previstos": ", ".join(dec) or "Nenhum acima do limiar",
                 "Prioridade": round(float(sc), 4),
-                "OOD": "Sim (" + "; ".join(ood["razoes"]) + ")" if ood["ood"] else f"Não (cos={ood['max_cos']:.3f})",
+                "Diferente das de treino": "Sim (" + "; ".join(ood["razoes"]) + ")" if ood["ood"] else f"Não (cos={ood['max_cos']:.3f})",
                 "Razão": razao,
             }
         )
@@ -544,7 +642,7 @@ def _renderizar_passo_anotacao(sessao: dict, revelar: bool) -> tuple:
     if i >= len(fila):
         nota = (
             "### 🎉 Fila atual terminada!\n"
-            f"Clique em **Re-treinar cabeça agora** (pendentes: {sessao['novos_desde_treino']}) "
+            f"Clique em **Atualizar o modelo agora** (pendentes: {sessao['novos_desde_treino']}) "
             "para atualizar o modelo, a curva em validação e gerar a próxima ronda."
         )
         return (None,) + tuple(False for _ in C.CLASSES) + (nota, "", tabela_fila)
@@ -555,8 +653,11 @@ def _renderizar_passo_anotacao(sessao: dict, revelar: bool) -> tuple:
         f"**Recorte {int(r['ordem'])} de {len(fila)}** (Ronda {sessao['ronda']} · "
         f"|L|={len(sessao['lab'])} · estratégia `{sessao['estrategia']}`)"
     )
-    razao_md = f"**Razão da seleção:** {r['razao']}"
+    razao_md = f"Razão da seleção: {r['razao']}"
     if revelar:
+        dica = str(r["dica_modelo"]) if "dica_modelo" in r.index and pd.notna(r["dica_modelo"]) else ""
+        if dica:
+            razao_md += f" {dica}"
         sugs = [
             NOMES_CLASSES_PT.get(c, c)
             for c in (str(r["previsto_oculto"]).split("|") if pd.notna(r["previsto_oculto"]) and r["previsto_oculto"] else [])
@@ -566,7 +667,7 @@ def _renderizar_passo_anotacao(sessao: dict, revelar: bool) -> tuple:
 
 
 def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, porta: int | None = None):
-    """Interface Gradio completa do P2-D3: loop AL (re-treino + curva + composicao), classificador+OOD e lote."""
+    """Interface Gradio completa do P2-D3: Separador 1 (Loop AL + Lote) e Separador 2 (Classificador + OOD)."""
     try:
         import gradio as gr
     except ImportError:
@@ -591,25 +692,28 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
     def _desidratar(sess: dict) -> dict:
         return {k: v for k, v in sess.items() if k not in dados_fixos}
 
-    with gr.Blocks(title="CODEBRIM — Assistente de Anotação Ativa (P2-D3)") as app:
-        gr.Markdown("## 🔍 Assistente de Anotação Ativa — CODEBRIM (Tema C / TP2-G6)")
+    with gr.Blocks(title="CODEBRIM — Assistente de Anotação Ativa") as app:
+        gr.Markdown("## Assistente de Anotação Ativa — CODEBRIM")
         gr.Markdown(f"> ⚠️ **{AVISO_PROTOTIPO}**")
+        gr.HTML(html_info())
 
         sessao_state = gr.State(sessao_leve_inicial)
 
         with gr.Tabs():
-            # ---------------- Aba 1: Loop AL ----------------
-            with gr.Tab("1. Anotação Ativa (Loop AL)"):
+            # ---------------- Separador 1: Anotação Ativa & Lote (Páginas 1 e 3) ----------------
+            with gr.Tab("1. Escolher o que anotar"):
+                gr.Markdown("### Anotar recortes, ronda a ronda")
                 gr.Markdown(
-                    "Por omissão, a previsão fica **oculta** para evitar ancoragem (*Rosbach et al., 2026*). "
-                    "Anotar os recortes prioritários e clicar em **Re-treinar cabeça** atualiza a curva em validação e a composição de `L` em segundos."
+                    "Por omissão, a previsão do modelo fica escondida para não influenciar a sua decisão. "
+                    "Depois de anotar os recortes, clique em Atualizar o modelo para ver o modelo melhorar em segundos."
                 )
                 with gr.Row():
-                    est_dd = gr.Dropdown(choices=ESTRATEGIAS_APP, value="entropia", label="Estratégia de aquisição")
-                    k_sl = gr.Slider(5, 40, value=15, step=1, label="Orçamento da ronda (K recortes)")
+                    est_dd = gr.Dropdown(choices=ESTRATEGIAS_DD, value="entropia", label="Como escolher os recortes")
+                    k_sl = gr.Slider(5, 40, value=15, step=1, label="Recortes por ronda", info=INFO_K_CURTA)
                     rev_cb = gr.Checkbox(value=revelar, label="Revelar sugestão do modelo (teste de ancoragem)")
                     anot_tb = gr.Textbox(value=anotador, label="ID do anotador")
                     btn_fila = gr.Button("🔄 Gerar / Atualizar fila", variant="secondary")
+                est_info_md = gr.Markdown(texto_estrategia("entropia"))
 
                 with gr.Row():
                     img_anot = gr.Image(type="filepath", label="Recorte prioritário a anotar", height=320)
@@ -620,27 +724,51 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         caixas = [gr.Checkbox(label=NOMES_CLASSES_PT[c]) for c in C.CLASSES]
                         with gr.Row():
                             btn_gravar = gr.Button("💾 Gravar e Próximo", variant="primary")
-                            btn_retreinar = gr.Button("🔁 Re-treinar cabeça agora (~1 s)", variant="secondary")
+                            btn_retreinar = gr.Button("🔁 Atualizar o modelo (~1 s)", variant="secondary")
                         estado_op_md = gr.Markdown("")
 
                 with gr.Row():
-                    plot_curva = gr.Plot(value=figura_curva_val(sessao_base["historico"]), label="Curva na validação")
+                    plot_curva = gr.Plot(value=figura_curva_val(sessao_base["historico"]), label="Evolução do modelo")
                     plot_comp = gr.Plot(
                         value=figura_composicao_L(sessao_base["Y_sessao"], sessao_base["lab"], sessao_base["pool"]),
-                        label="Composição de L vs Pool",
+                        label="Recortes já anotados vs. todos os recortes",
                     )
 
                 with gr.Row():
                     df_fila_ui = gr.Dataframe(
                         value=_renderizar_passo_anotacao(sessao_base, revelar)[-1],
-                        label="Fila 'anotar a seguir' (K recortes com razão)",
+                        label="Fila 'anotar a seguir' (com a razão de cada recorte)",
                         interactive=False,
                     )
                     df_comp_ui = gr.Dataframe(
                         value=tabela_composicao_L(sessao_base["Y_sessao"], sessao_base["lab"], sessao_base["pool"]),
-                        label="Contagens no conjunto rotulado L",
+                        label="Defeitos nos recortes já anotados",
                         interactive=False,
                     )
+
+                gr.Markdown("---")
+                gr.Markdown("### Ordenar as suas imagens por prioridade")
+                gr.Markdown(
+                    "Use esta secção quando tiver muitas imagens sem rótulo e quiser saber por onde começar. "
+                    "Carregue as imagens, indique como escolher os recortes e quantos quer ver: a app ordena-as da mais para a menos útil de anotar, "
+                    "indica o motivo e avisa quando uma imagem é muito diferente das que o modelo já conhece."
+                )
+                with gr.Row():
+                    lote_files = gr.File(file_count="multiple", file_types=["image"], label="As suas imagens, ainda sem anotação")
+                    with gr.Column():
+                        lote_est = gr.Dropdown(choices=ESTRATEGIAS_DD, value="entropia", label="Como escolher os recortes")
+                        lote_info_md = gr.Markdown(texto_estrategia("entropia"))
+                        lote_k = gr.Slider(1, 30, value=10, step=1, label="Quantos recortes mostrar", info="Número de recortes a mostrar no topo da lista.")
+                        btn_lote = gr.Button("Ordenar imagens", variant="primary")
+                lote_df = gr.Dataframe(label="Fila ordenada 'anotar a seguir'", interactive=False)
+                lote_gal = gr.Gallery(label="Recortes prioritários", columns=5, height=200)
+                btn_lote.click(
+                    lambda arqs, est, kv: priorizar_lote_imagens(arqs, est, int(kv)),
+                    [lote_files, lote_est, lote_k],
+                    [lote_df, lote_gal],
+                )
+                est_dd.change(texto_estrategia, est_dd, est_info_md)
+                lote_est.change(texto_estrategia, lote_est, lote_info_md)
 
                 def on_gerar_fila(sess_leve, est, k_val, rev):
                     sess = _hidratar(sess_leve)
@@ -697,19 +825,23 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                 )
                 app.load(lambda sess_leve, rev: _renderizar_passo_anotacao(_hidratar(sess_leve), rev), [sessao_state, rev_cb], saidas_passo)
 
-            # ---------------- Aba 2: Classificador + Fatiamento + OOD ----------------
-            with gr.Tab("2. Classificador & Inspeção (OOD + Fatiamento)"):
-                gr.Markdown("Carregue um recorte único (`1×1`) ou uma imagem inteira para fatiar em grelha (`2×2` ou `3×3`).")
+            # ---------------- Separador 2: Classificador + Fatiamento + OOD (Página 2) ----------------
+            with gr.Tab("2. Analisar uma imagem"):
+                gr.Markdown(
+                    "Use esta secção para testar o modelo numa imagem: indica que tipos de defeito deteta e com que confiança, "
+                    "mostra as imagens de treino mais parecidas e avisa quando a imagem é muito diferente das que o modelo conhece. "
+                    "Carregue um recorte único (`1×1`) ou uma imagem inteira para a dividir em zonas (`2×2` ou `3×3`), analisando cada zona em separado."
+                )
                 with gr.Row():
                     with gr.Column():
                         entrada_clf = gr.Image(type="numpy", label="Recorte ou imagem de ponte", height=320)
-                        grelha_sl = gr.Slider(1, 3, value=1, step=1, label="Fatiamento em grelha (1 = recorte, 2 = 2×2, 3 = 3×3)")
+                        grelha_sl = gr.Slider(1, 3, value=1, step=1, label="Dividir a imagem em zonas (1 = recorte, 2 = 2×2, 3 = 3×3)")
                         btn_analisar = gr.Button("Analisar imagem", variant="primary")
                     with gr.Column():
                         saida_lbl = gr.Label(num_top_classes=6, label="Probabilidades calibradas (multi-rótulo)")
                         resumo_clf_md = gr.Markdown()
-                tabela_fatias_ui = gr.Dataframe(label="Previsão por fatia (quando grelha > 1)", interactive=False)
-                galeria_clf = gr.Gallery(label="Vizinhos de treino mais semelhantes / fatias", columns=6, height=210)
+                tabela_fatias_ui = gr.Dataframe(label="Previsão por zona (quando a imagem é dividida)", interactive=False)
+                galeria_clf = gr.Gallery(label="Vizinhos de treino mais semelhantes / zonas", columns=6, height=210)
 
                 def on_analisar(img, grelha):
                     import inferencia as inf
@@ -725,9 +857,9 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         incerta = [c for c, pc, t in zip(C.CLASSES, p, modelo_inf.limiares) if abs(pc - t) < MARGEM_REV]
                         ent = float(probe.incerteza_entropia(p[None])[0])
                         ood_txt = (
-                            f"⚠️ **Sinal fora da distribuição (OOD):** {'; '.join(ood['razoes'])}"
+                            f"⚠️ **Imagem diferente das de treino:** {'; '.join(ood['razoes'])}"
                             if ood["ood"]
-                            else f"✅ **Dentro da distribuição:** resolução {ood['resolucao'][0]}×{ood['resolucao'][1]} px · cos max `{ood['max_cos']:.3f}` ≥ `{ood['limiar_cos']:.3f}`"
+                            else f"✅ **Parecida com as imagens de treino:** resolução {ood['resolucao'][0]}×{ood['resolucao'][1]} px · cos max `{ood['max_cos']:.3f}` ≥ `{ood['limiar_cos']:.3f}`"
                         )
                         txt = (
                             f"**Classes decididas (limiar próprio por classe):** "
@@ -760,38 +892,21 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         decf = [NOMES_CLASSES_PT[c] for c in modelo_inf.decidir(pf)]
                         linhas_f.append(
                             {
-                                "Fatia": nome_f,
+                                "Zona": nome_f,
                                 "Defeitos previstos": ", ".join(decf) or "Nenhum",
                                 "Entropia": round(entf, 3),
-                                "OOD": "Sim" if oodf["ood"] else f"Não ({oodf['max_cos']:.3f})",
+                                "Diferente das de treino": "Sim" if oodf["ood"] else f"Não ({oodf['max_cos']:.3f})",
                             }
                         )
                         galeria_f.append((crop, f"{nome_f} · ent={entf:.3f}"))
                     df_f = pd.DataFrame(linhas_f).sort_values("Entropia", ascending=False)
                     txt = (
-                        f"**Modo fatiamento {g}×{g}:** {len(fatias)} fatias analisadas; "
-                        f"maior entropia em **{df_f.iloc[0]['Fatia']}** (`{df_f.iloc[0]['Entropia']:.3f}`)."
+                        f"**Imagem dividida em {g}×{g}:** {len(fatias)} zonas analisadas; "
+                        f"maior entropia em **{df_f.iloc[0]['Zona']}** (`{df_f.iloc[0]['Entropia']:.3f}`)."
                     )
                     return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p_max)}, txt, df_f, galeria_f
 
                 btn_analisar.click(on_analisar, [entrada_clf, grelha_sl], [saida_lbl, resumo_clf_md, tabela_fatias_ui, galeria_clf])
-
-            # ---------------- Aba 3: Lote Sem Rótulos ----------------
-            with gr.Tab("3. Priorizar Lote Sem Rótulos"):
-                gr.Markdown("Carregue um lote de recortes sem rótulos; a app ordena o que anotar a seguir com a razão e sinalização OOD.")
-                with gr.Row():
-                    lote_files = gr.File(file_count="multiple", file_types=["image"], label="Lote de recortes sem rótulos")
-                    with gr.Column():
-                        lote_est = gr.Dropdown(choices=ESTRATEGIAS_APP, value="entropia", label="Estratégia")
-                        lote_k = gr.Slider(1, 30, value=10, step=1, label="Orçamento K")
-                        btn_lote = gr.Button("Ordenar lote", variant="primary")
-                lote_df = gr.Dataframe(label="Fila ordenada 'anotar a seguir'", interactive=False)
-                lote_gal = gr.Gallery(label="Recortes prioritários", columns=5, height=200)
-                btn_lote.click(
-                    lambda arqs, est, kv: priorizar_lote_imagens(arqs, est, int(kv)),
-                    [lote_files, lote_est, lote_k],
-                    [lote_df, lote_gal],
-                )
 
     app.launch(share=share, server_port=porta)
     return 0
@@ -818,9 +933,9 @@ def servir_classificador(share: bool = False, n_vizinhos: int = 6, porta: int | 
         incerta = [c for c, pc, t in zip(C.CLASSES, p, modelo.limiares) if abs(pc - t) < MARGEM]
         ent = float(probe.incerteza_entropia(p[None])[0])
         ood_txt = (
-            f"⚠️ **Fora da distribuição (OOD):** {'; '.join(ood['razoes'])}"
+            f"⚠️ **Imagem diferente das de treino:** {'; '.join(ood['razoes'])}"
             if ood["ood"]
-            else f"✅ **Dentro da distribuição:** cos max `{ood['max_cos']:.3f}` ≥ `{ood['limiar_cos']:.3f}`"
+            else f"✅ **Parecida com as imagens de treino:** cos max `{ood['max_cos']:.3f}` ≥ `{ood['limiar_cos']:.3f}`"
         )
         txt = (
             f"**Classes decididas (limiar próprio de cada uma):** "
@@ -841,7 +956,7 @@ def servir_classificador(share: bool = False, n_vizinhos: int = 6, porta: int | 
         return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p)}, txt, galeria
 
     with gr.Blocks(title="CODEBRIM — Classificação de defeitos (protótipo)") as app:
-        gr.Markdown("## Classificação de defeitos em betão — CODEBRIM (Tema C)")
+        gr.Markdown("## Classificação de defeitos em betão — CODEBRIM")
         gr.Markdown(f"**{AVISO_PROTOTIPO}**")
         with gr.Row():
             entrada = gr.Image(type="numpy", label="Recorte de inspeção", height=320)
