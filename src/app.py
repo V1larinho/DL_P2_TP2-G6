@@ -70,7 +70,7 @@ INFO_ESTRATEGIAS = {
     "entropia": {
         "nome": "Entropia",
         "o_que": "Escolhe os recortes em que o modelo está mais indeciso entre as 6 classes.",
-        "quando": "Ideal para caçar defeitos raros como Eflorescência (enriquece 2,11× os rótulos positivos).",
+        "quando": "Ideal para detetar defeitos raros como Eflorescência (enriquece 2,11× os rótulos positivos).",
     },
     "margem": {
         "nome": "Margem",
@@ -80,12 +80,12 @@ INFO_ESTRATEGIAS = {
     "bald": {
         "nome": "BALD",
         "o_que": "Faz várias previsões estocásticas (MC-Dropout) para o mesmo recorte e escolhe onde mais discordam.",
-        "quando": "Escolha padrão recomendada ⭐ neste DINOv2 congelado (melhor desempenho global, +0,0178 ΔALC).",
+        "quando": "Escolha recomendada neste DINOv2 congelado (melhor desempenho global, +0,0178 ΔALC).",
     },
     "coreset": {
         "nome": "CoreSet",
         "o_que": "Escolhe recortes geometricamente mais distantes dos que já foram anotados.",
-        "quando": "NÃO recomendada neste DINOv2 congelado (atrai outliers de fundo); lidera só quando se treina CNN/ViT inteira em GPU.",
+        "quando": "Não recomendada neste DINOv2 congelado (atrai outliers de fundo); lidera só quando se treina CNN/ViT inteira em GPU.",
     },
     "badge": {
         "nome": "BADGE",
@@ -95,11 +95,11 @@ INFO_ESTRATEGIAS = {
 }
 
 CASOS_USO = [
-    ("🎯 Melhor desempenho geral (recomendado)", "geral"),
-    ("🔎 Caçar defeitos raros (Eflorescência)", "raras"),
-    ("🗂️ Lote grande com fotos parecidas (evitar repetidos)", "lote_repetido"),
-    ("⚖️ Focar casos no limite de decisão", "decisao_limite"),
-    ("🎲 Comparação / linha de base aleatória", "controlo"),
+    ("Melhor desempenho geral (recomendado)", "geral"),
+    ("Detetar defeitos raros (Eflorescência)", "raras"),
+    ("Lote grande com fotos repetidas", "lote_repetido"),
+    ("Focar fronteiras de decisão", "decisao_limite"),
+    ("Amostragem aleatória (controlo)", "controlo"),
 ]
 
 CASO_PARA_ESTRATEGIA = {
@@ -111,27 +111,116 @@ CASO_PARA_ESTRATEGIA = {
 }
 
 ESTRATEGIAS_DD = [
-    (INFO_ESTRATEGIAS[e]["nome"] + ("  ⭐ recomendada" if e == ESTRATEGIA_RECOMENDADA else ""), e)
+    (INFO_ESTRATEGIAS[e]["nome"] + (" (recomendada)" if e == ESTRATEGIA_RECOMENDADA else ""), e)
     for e in ESTRATEGIAS_APP
 ]
 
-INFO_K_CURTA = "Quantos recortes/destaques a app propõe de cada vez."
+INFO_K_CURTA = "Número de recortes ou destaques apresentados de cada vez."
 
 CSS_APP = """
+.gradio-container {
+  max-width: 1320px !important;
+  margin: 0 auto !important;
+}
+#codebrim-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color-primary, #cbd5e1);
+  background: var(--block-background-fill, #ffffff);
+  margin-bottom: 6px;
+}
+#codebrim-header .cb-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#codebrim-header .cb-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--body-text-color, #0f172a);
+}
+#codebrim-header .cb-sub {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  color: var(--body-text-color-subdued, #64748b);
+}
+#codebrim-header .cb-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+#codebrim-header .cb-badge {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color-primary, #cbd5e1);
+  color: var(--body-text-color-subdued, #475569);
+  background: var(--background-fill-secondary, #f8fafc);
+}
+.cb-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 4px 0;
+}
+@media (max-width: 760px) {
+  .cb-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cb-kpi {
+  padding: 10px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color-primary, #cbd5e1);
+  background: var(--block-background-fill, #ffffff);
+}
+.cb-kpi-label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--body-text-color-subdued, #64748b);
+  margin-bottom: 3px;
+}
+.cb-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--body-text-color, #0f172a);
+}
+.cb-kpi-note {
+  font-size: 12px;
+  color: var(--body-text-color-subdued, #64748b);
+  margin-top: 2px;
+}
+.cb-meta-bar {
+  font-size: 12.5px;
+  color: var(--body-text-color-subdued, #64748b);
+  margin: 4px 0 6px 0;
+}
 #codebrim-tooltip {
   position: fixed;
+  inset: auto;
+  margin: 0;
   display: none;
-  z-index: 99999;
+  z-index: 2147483647;
   max-width: 340px;
   padding: 9px 12px;
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.96);
   color: #f8fafc;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-  font-size: 13px;
-  line-height: 1.4;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  font-size: 12.5px;
+  line-height: 1.45;
   pointer-events: none;
+}
+#codebrim-tooltip:popover-open {
+  display: block;
 }
 """
 
@@ -140,52 +229,53 @@ JS_TOOLTIPS = """() => {
   window.__codebrimTipInit = true;
   const tip = document.createElement('div');
   tip.id = 'codebrim-tooltip';
+  try { tip.setAttribute('popover', 'manual'); } catch (e) {}
   document.body.appendChild(tip);
 
   const TIPS_ID = {
-    'tip-auto-files': 'Carregue 1 foto ou uma pasta/lote inteiro sem rótulos. O site analisa tudo e ordena o que precisa de atenção.',
-    'tip-auto-demo': 'Carrega 6 fotografias reais de pontes do conjunto de validação para testar logo sem procurar ficheiros.',
-    'tip-auto-run': 'Executa deteção de defeitos, alerta OOD, mapa de atenção DINOv2 e priorização do lote.',
-    'tip-auto-caso': 'Diga o seu objetivo e o site escolhe automaticamente a melhor estratégia para si.',
-    'tip-auto-est': 'Regra que ordena as imagens mais urgentes de verificar. Passe o rato nas opções para saber quando usar cada uma.',
-    'tip-auto-k': 'Número de imagens prioritárias mostradas no topo do relatório visual (o CSV completo inclui todas).',
-    'tip-auto-grelha': '1×1 analisa o recorte inteiro; 2×2 ou 3×3 divide fotografias grandes de ponte em zonas para não perder fissuras finas.',
-    'tip-auto-sel': 'Escolha qualquer imagem do lote analisado para ver o mapa de calor DINOv2, probabilidades e vizinhos parecidos.',
-    'tip-auto-xai': 'Mapa de atenção DINOv2 ([CLS] → patches): zonas mais claras mostram onde o modelo focou para decidir.',
-    'tip-auto-lbl': 'Probabilidades calibradas (T*=1.33) para cada uma das 6 patologias. Uma imagem pode ter mais que um defeito.',
-    'tip-auto-viz': 'Os 6 recortes já conhecidos do treino mais parecidos com esta foto, para comparação visual rápida.',
-    'tip-auto-df': 'Tabela ordenada da imagem mais prioritária/incerta para a menos urgente, já com alertas de imagem fora do padrão.',
-    'tip-auto-gal': 'Pré-visualização rápida das imagens que merecem revisão primeiro.',
-    'tip-auto-csv': 'Descarregue o relatório completo em CSV com todas as imagens, probabilidades, OOD e ordem de prioridade.',
-    'tip-al-caso': 'Escolha o objetivo do treino manual e a app seleciona automaticamente a melhor estratégia.',
-    'tip-al-est': 'Critério de Active Learning que escolhe o próximo recorte para o humano anotar.',
-    'tip-al-k': 'Quantos recortes formam uma ronda antes de atualizar o modelo.',
-    'tip-al-rev': 'Por omissão fica desligado para não enviesar o anotador (Rosbach et al., 2026). Ligue só para testar ancoragem.',
-    'tip-al-anot': 'Identificador de quem anota (fica guardado em runs/anotacoes.csv).',
-    'tip-al-fila': 'Recalcula a fila já com a estratégia e K selecionados acima.',
-    'tip-al-reset': 'Reinicia esta sessão para a Ronda 0 (319 recortes iniciais). Não apaga o ficheiro runs/anotacoes.csv.',
-    'tip-al-gravar': 'Guarda os rótulos marcados em runs/anotacoes.csv, junta a imagem ao treino L e passa à seguinte.',
+    'tip-auto-files': 'Carregue 1 fotografia ou um lote inteiro sem rótulos. O sistema analisa tudo e ordena o que requer atenção.',
+    'tip-auto-demo': 'Carrega 6 fotografias reais de pontes da validação para experimentar de imediato.',
+    'tip-auto-run': 'Executa deteção de defeitos, verificação OOD, mapa de atenção DINOv2 e priorização do lote.',
+    'tip-auto-caso': 'Indique o objetivo pretendido; o sistema seleciona automaticamente a estratégia mais adequada.',
+    'tip-auto-est': 'Critério que ordena as imagens por prioridade. Passe o rato nas opções para ver quando usar cada uma.',
+    'tip-auto-k': 'Número de destaques apresentados no topo da tabela (o ficheiro CSV inclui todas as imagens).',
+    'tip-auto-grelha': '1×1 analisa a imagem inteira; 2×2 ou 3×3 divide fotografias grandes em zonas para captar fissuras finas.',
+    'tip-auto-sel': 'Selecione qualquer imagem do lote para consultar mapa de atenção, probabilidades e vizinhos parecidos.',
+    'tip-auto-xai': 'Mapa de atenção DINOv2 ([CLS] -> patches): regiões mais claras indicam onde o modelo concentrou a decisão.',
+    'tip-auto-lbl': 'Probabilidades calibradas (T*=1.33) para as 6 classes. Uma imagem pode apresentar múltiplos defeitos.',
+    'tip-auto-viz': 'Os 6 recortes já conhecidos do treino mais semelhantes a esta fotografia.',
+    'tip-auto-df': 'Tabela ordenada da imagem mais prioritária para a menos urgente, com indicação de revisão e OOD.',
+    'tip-auto-gal': 'Pré-visualização rápida das imagens prioritárias.',
+    'tip-auto-csv': 'Descarregue o relatório completo em CSV com todas as imagens, probabilidades, OOD e prioridade.',
+    'tip-al-caso': 'Escolha o objetivo do treino manual para aplicar automaticamente a estratégia recomendada.',
+    'tip-al-est': 'Critério de Active Learning que seleciona o próximo recorte para anotação.',
+    'tip-al-k': 'Número de recortes por ronda antes de re-treinar a cabeça linear.',
+    'tip-al-rev': 'Desligado por omissão para evitar viés de ancoragem (Rosbach et al., 2026). Ligue apenas para teste.',
+    'tip-al-anot': 'Identificador de quem anota (registado em runs/anotacoes.csv).',
+    'tip-al-fila': 'Recalcula a fila de anotação com a estratégia e K escolhidos.',
+    'tip-al-reset': 'Reinicia esta sessão para a Ronda 0 (319 recortes). Não apaga o ficheiro runs/anotacoes.csv.',
+    'tip-al-gravar': 'Guarda os rótulos em runs/anotacoes.csv, adiciona o recorte a L e avança para o seguinte.',
     'tip-al-saltar': 'Avança sem gravar nem adicionar ruído a L (útil em imagens desfocadas ou ambíguas).',
-    'tip-al-desfazer': 'Reverte a última gravação desta ronda em memória e remove a linha do CSV.',
-    'tip-al-retreinar': 'Re-treina a cabeça linear com os novos rótulos em ~1-2 s, atualiza os gráficos e escolhe a próxima ronda.',
-    'tip-al-curva': 'Macro-F1 na validação ao longo das rondas: mostra o modelo a aprender em tempo real.',
-    'tip-al-comp': 'Compara quantos defeitos já temos em L vs. o dataset todo (mostra se está a enriquecer classes raras).'
+    'tip-al-desfazer': 'Reverte a última gravação desta ronda e remove a última linha do CSV.',
+    'tip-al-retreinar': 'Re-treina a cabeça linear com os novos rótulos em ~1-2 s, atualiza os gráficos e gera nova ronda.',
+    'tip-al-curva': 'Macro-F1 na validação ao longo das rondas: acompanha a melhoria do modelo.',
+    'tip-al-comp': 'Compara a frequência das classes em L face ao conjunto total (evidencia ganho em classes raras).'
   };
 
   const TIPS_TEXTO = [
-    ['1. ⚡ Inspeção Automática', 'Modo automático: carregue fotos ou um dataset e receba diagnóstico completo, prioridades e CSV sem configurar código.'],
-    ['2. 🧠 Treino Manual', 'Modo Active Learning: melhore o modelo em ~1 s anotando apenas os recortes mais difíceis ronda a ronda.'],
-    ['BALD', 'BALD ⭐ recomendada: melhor escolha geral neste DINOv2 congelado (+0,0178 ΔALC); mede desacordo entre previsões.'],
-    ['Entropia', 'Entropia: melhor para caçar classes raras como Eflorescência (enriquece 2,11× o conjunto rotulado).'],
-    ['Margem', 'Margem: foca recortes no limite de decisão (onde uma classe está perto de mudar de opinião).'],
-    ['CoreSet', 'CoreSet: diversidade pura. Ótima em CNN/ViT com fine-tuning, mas NÃO recomendada neste DINOv2 congelado (atrai outliers de fundo).'],
-    ['BADGE', 'BADGE: ideal para lotes grandes com fotos parecidas — junta incerteza e diversidade de gradiente sem repetidos.'],
-    ['Aleatória', 'Aleatória: escolha ao acaso; serve apenas como controlo científico para provar o ganho das outras estratégias.'],
-    ['Melhor desempenho geral', 'Seleciona BALD ⭐ — melhor equilíbrio global neste modelo.'],
-    ['Caçar defeitos raros', 'Seleciona Entropia — maximiza descoberta de Eflorescência e defeitos pouco frequentes.'],
-    ['Lote grande com fotos parecidas', 'Seleciona BADGE — escolhe imagens incertas mas diferentes entre si.'],
-    ['Focar casos no limite', 'Seleciona Margem — apanha casos mesmo na fronteira de decisão.'],
-    ['Comparação / linha de base', 'Seleciona Aleatória — amostragem neutra de referência.']
+    ['Inspeção Automática', 'Modo automático: carregue fotos ou um lote e receba diagnóstico, mapa de calor, prioridades e CSV.'],
+    ['Treino Manual', 'Modo Active Learning: melhore o modelo em ~1 s anotando apenas os recortes escolhidos ronda a ronda.'],
+    ['BALD', 'BALD (recomendada): melhor escolha global neste DINOv2 congelado (+0,0178 ΔALC); mede desacordo entre previsões.'],
+    ['Entropia', 'Entropia: ideal para detetar defeitos raros como Eflorescência (enriquece 2,11× o conjunto rotulado).'],
+    ['Margem', 'Margem: foca recortes perto da fronteira de decisão entre ter ou não ter defeito.'],
+    ['CoreSet', 'CoreSet: diversidade geométrica pura. Ótima em CNN/ViT com fine-tuning, mas NÃO recomendada neste DINOv2 congelado.'],
+    ['BADGE', 'BADGE: ideal para lotes grandes com fotos parecidas — junta incerteza e diversidade sem repetidos.'],
+    ['Aleatória', 'Aleatória: seleção ao acaso usada apenas como linha de base de comparação.'],
+    ['Melhor desempenho geral', 'Seleciona BALD (recomendada) — melhor equilíbrio global neste modelo.'],
+    ['Detetar defeitos raros', 'Seleciona Entropia — maximiza descoberta de Eflorescência e classes pouco frequentes.'],
+    ['Lote grande com fotos repetidas', 'Seleciona BADGE — escolhe imagens incertas evitando duplicados visuais.'],
+    ['Focar fronteiras de decisão', 'Seleciona Margem — apanha casos mesmo em cima do limiar.'],
+    ['Amostragem aleatória', 'Seleciona Aleatória — referência neutra sem critério ativo.']
   ];
 
   function acharTip(el) {
@@ -193,7 +283,7 @@ JS_TOOLTIPS = """() => {
     while (cur && cur !== document.body) {
       if (cur.id && TIPS_ID[cur.id]) return TIPS_ID[cur.id];
       const txt = (cur.textContent || '').trim();
-      if (txt.length > 0 && txt.length < 95 && (cur.matches('button[role="tab"], li, [role="option"], summary'))) {
+      if (txt.length > 0 && txt.length < 95 && cur.matches('button[role="tab"], li, [role="option"]')) {
         for (const [chave, msg] of TIPS_TEXTO) {
           if (txt.includes(chave)) return msg;
         }
@@ -203,27 +293,60 @@ JS_TOOLTIPS = """() => {
     return null;
   }
 
+  function posicionar(e, el) {
+    const opt = el && el.closest ? el.closest('[role="option"], ul.options li, .options li') : null;
+    const w = tip.offsetWidth || 330;
+    const h = tip.offsetHeight || 80;
+    let left, top;
+    if (opt) {
+      const r = opt.getBoundingClientRect();
+      left = r.right + 12;
+      if (left + w > window.innerWidth - 10) left = r.left - w - 12;
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      top = Math.max(8, Math.min(r.top, window.innerHeight - h - 8));
+    } else {
+      left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - w - 8));
+      top = Math.max(8, Math.min(e.clientY + 16, window.innerHeight - h - 8));
+    }
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  function esconder() {
+    try { if (tip.matches(':popover-open')) tip.hidePopover(); } catch (err) {}
+    tip.style.display = 'none';
+  }
+
+  function mostrar(msg, e, el) {
+    tip.textContent = msg;
+    const isOpt = !!(el && el.closest && el.closest('[role="option"], ul.options li, .options li'));
+    try {
+      if (isOpt && tip.matches(':popover-open')) tip.hidePopover();
+      if (!tip.matches(':popover-open')) tip.showPopover();
+    } catch (err) {
+      tip.style.display = 'block';
+    }
+    posicionar(e, el);
+  }
+
   document.addEventListener('mouseover', (e) => {
     const msg = acharTip(e.target);
-    if (!msg) { tip.style.display = 'none'; return; }
-    tip.textContent = msg;
-    tip.style.display = 'block';
-    tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 360) + 'px';
-    tip.style.top = Math.min(e.clientY + 16, window.innerHeight - 130) + 'px';
+    if (!msg) { esconder(); return; }
+    mostrar(msg, e, e.target);
   });
 
   document.addEventListener('mousemove', (e) => {
-    if (tip.style.display === 'block') {
-      tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 360) + 'px';
-      tip.style.top = Math.min(e.clientY + 16, window.innerHeight - 130) + 'px';
-    }
+    const vis = tip.style.display === 'block' || tip.matches(':popover-open');
+    if (vis) posicionar(e, e.target);
   });
 
   document.addEventListener('mouseout', (e) => {
-    if (!e.relatedTarget || !acharTip(e.relatedTarget)) {
-      tip.style.display = 'none';
-    }
+    if (!e.relatedTarget || !acharTip(e.relatedTarget)) esconder();
   });
+
+  document.addEventListener('scroll', esconder, true);
+  document.addEventListener('mousedown', esconder, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') esconder(); });
 }"""
 
 
@@ -235,51 +358,104 @@ def texto_estrategia(est: str) -> str:
     rec = INFO_ESTRATEGIAS[ESTRATEGIA_RECOMENDADA]["nome"]
     if est == "coreset":
         return (
-            f"⚠️ **CoreSet:** {i['o_que']} **{i['quando']}** "
-            f"Para este modelo ({MODELO_NOME} congelado), prefira **{rec} ⭐** ou **Entropia**."
+            f"Aviso — **CoreSet:** {i['o_que']} **{i['quando']}** "
+            f"Para este modelo ({MODELO_NOME} congelado), prefira **{rec}** ou **Entropia**."
         )
     if est == ESTRATEGIA_RECOMENDADA:
-        return f"⭐ **{rec} (recomendada para {MODELO_NOME}):** {i['o_que']} {i['quando']}"
-    return f"**{i['nome']}:** {i['o_que']} *{i['quando']}* (Recomendada global: **{rec} ⭐**)"
+        return f"**{rec} (recomendada para {MODELO_NOME}):** {i['o_que']} {i['quando']}"
+    return f"**{i['nome']}:** {i['o_que']} *{i['quando']}* (Padrão recomendado: **{rec}**)"
 
 
-def html_info() -> str:
-    """Botão redondo com um 'i' que abre/fecha o guia rápido dos 2 modos e das estratégias."""
+def html_header() -> str:
+    """Cabeçalho editorial limpo com guia recolhível integrado."""
     linhas_tbl = []
     for e in ESTRATEGIAS_APP:
         i = INFO_ESTRATEGIAS[e]
-        estrela = " ⭐" if e == ESTRATEGIA_RECOMENDADA else ""
+        tag = " (recomendada)" if e == ESTRATEGIA_RECOMENDADA else ""
         linhas_tbl.append(
-            f"<tr><td style='padding:4px 8px;border-bottom:1px solid #ddd'><b>{i['nome']}{estrela}</b></td>"
-            f"<td style='padding:4px 8px;border-bottom:1px solid #ddd'>{i['o_que']}</td>"
-            f"<td style='padding:4px 8px;border-bottom:1px solid #ddd'>{i['quando']}</td></tr>"
+            f"<tr><td style='padding:5px 8px;border-bottom:1px solid var(--border-color-primary,#e2e8f0)'><b>{i['nome']}{tag}</b></td>"
+            f"<td style='padding:5px 8px;border-bottom:1px solid var(--border-color-primary,#e2e8f0)'>{i['o_que']}</td>"
+            f"<td style='padding:5px 8px;border-bottom:1px solid var(--border-color-primary,#e2e8f0)'>{i['quando']}</td></tr>"
         )
     tabela = "".join(linhas_tbl)
     return f"""
-<details style="margin:4px 0 8px 0;">
-  <summary title="Guia rápido: como usar e qual estratégia escolher" style="
-      display:flex;align-items:center;justify-content:center;cursor:pointer;
-      width:30px;height:30px;border-radius:50%;background:#2563eb;color:#fff;
-      font:italic 700 17px Georgia,serif;user-select:none;list-style:none;">i</summary>
-  <div style="margin-top:8px;padding:14px 18px;border:1px solid var(--border-color-primary,#ccc);
-      border-radius:10px;background:var(--background-fill-secondary,#f6f6f6);
-      color:var(--body-text-color,#222);line-height:1.45;font-size:14px;max-width:1040px;">
-    <p style="margin:0 0 6px 0;font-size:15px"><b>Dois modos pensados para uso real</b></p>
-    <ul style="margin:0 0 12px 18px;padding:0">
-      <li><b>1. Inspeção Automática:</b> carregue 1 foto ou um lote inteiro sem rótulos. O site deteta defeitos,
-          sinaliza imagens fora do padrão (OOD), mostra onde o modelo olhou (mapa de atenção), ordena prioridades e exporta CSV.</li>
-      <li><b>2. Treino Manual (Active Learning):</b> quando quiser ensinar novos casos ao modelo, anote só os recortes escolhidos
-          e clique em <b>Atualizar o modelo (~1 s)</b> com {MODELO_NOME} congelado + cabeça linear.</li>
-    </ul>
-    <p style="margin:0 0 6px 0;font-size:15px"><b>Qual estratégia escolher consoante o caso?</b> (passe o rato sobre qualquer botão na app para ajuda)</p>
-    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px;">
-      <thead><tr style="text-align:left;border-bottom:2px solid #bbb">
-        <th style="padding:4px 8px">Estratégia</th><th style="padding:4px 8px">O que faz</th><th style="padding:4px 8px">Quando escolher</th>
-      </tr></thead>
-      <tbody>{tabela}</tbody>
-    </table>
+<div id="codebrim-header">
+  <div class="cb-brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="8" fill="#1d4ed8"/>
+      <path d="M6 25h24M8 25v-6a10 10 0 0 1 20 0v6M13 25v-4a5 5 0 0 1 10 0v4" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="cb-title">CODEBRIM Inspector</div>
+      <div class="cb-sub">Assistente de Anotação Ativa e Inspeção de Betão · {MODELO_NOME}</div>
+    </div>
   </div>
-</details>
+  <div class="cb-right">
+    <span class="cb-badge">Protótipo experimental · Não substitui inspeção regulamentar</span>
+    <details style="text-align:left;">
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:#2563eb;user-select:none;text-align:right;">
+        Guia rápido do sistema
+      </summary>
+      <div style="margin-top:8px;padding:12px 14px;border:1px solid var(--border-color-primary,#cbd5e1);
+          border-radius:8px;background:var(--background-fill-secondary,#f8fafc);
+          color:var(--body-text-color,#0f172a);line-height:1.45;font-size:13px;max-width:780px;">
+        <p style="margin:0 0 6px 0;"><b>Fluxo de utilização:</b></p>
+        <ul style="margin:0 0 10px 18px;padding:0">
+          <li><b>Inspeção Automática:</b> carregue 1 imagem ou um lote sem rótulos para obter defeitos, mapa de atenção, OOD e CSV prioritário.</li>
+          <li><b>Treino Manual (Active Learning):</b> anote os recortes escolhidos e atualize a cabeça linear em ~1 s; as melhorias alimentam logo a Aba 1.</li>
+        </ul>
+        <p style="margin:0 0 6px 0;"><b>Qual estratégia escolher?</b> (passe o rato nos botões para ajuda contextual)</p>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+          <thead><tr style="text-align:left;border-bottom:2px solid var(--border-color-primary,#cbd5e1)">
+            <th style="padding:4px 8px">Estratégia</th><th style="padding:4px 8px">O que faz</th><th style="padding:4px 8px">Quando escolher</th>
+          </tr></thead>
+          <tbody>{tabela}</tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</div>
+"""
+
+
+def html_resumo_inicial() -> str:
+    return (
+        "<div class='cb-meta-bar' style='padding:10px 14px;border-radius:8px;"
+        "border:1px dashed var(--border-color-primary,#cbd5e1);'>"
+        "Pronto para análise. Carregue imagens à esquerda ou clique em <b>Carregar 6 exemplos</b>."
+        "</div>"
+    )
+
+
+def html_resumo_kpis(
+    n_total: int, n_def: int, n_crit: int, n_rev: int, n_ood: int, nome_est: str, n_lab: int, grelha: int, n_k: int
+) -> str:
+    return f"""
+<div class="cb-kpi-grid">
+  <div class="cb-kpi">
+    <div class="cb-kpi-label">Imagens analisadas</div>
+    <div class="cb-kpi-val">{n_total}</div>
+    <div class="cb-kpi-note">Grelha {grelha}×{grelha} · topo {n_k} no relatório</div>
+  </div>
+  <div class="cb-kpi">
+    <div class="cb-kpi-label">Com defeito / Críticas</div>
+    <div class="cb-kpi-val">{n_def} / {n_total}</div>
+    <div class="cb-kpi-note">{n_crit} com Corrosão ou Armadura Exposta</div>
+  </div>
+  <div class="cb-kpi">
+    <div class="cb-kpi-label">Revisão humana</div>
+    <div class="cb-kpi-val">{n_rev}</div>
+    <div class="cb-kpi-note">Probabilidade perto do limiar (±0,15)</div>
+  </div>
+  <div class="cb-kpi">
+    <div class="cb-kpi-label">Fora do padrão (OOD)</div>
+    <div class="cb-kpi-val">{n_ood}</div>
+    <div class="cb-kpi-note">Resolução, rácio ou cosseno &lt; limiar p1</div>
+  </div>
+</div>
+<div class="cb-meta-bar">
+  Estratégia aplicada: <b>{nome_est}</b> · Conjunto rotulado ativo <b>|L|={n_lab}</b> · CSV completo disponível abaixo.
+</div>
 """
 
 
@@ -961,7 +1137,8 @@ def analisar_dataset_automatico(
 
     if not arquivos:
         return {
-            "resumo_md": "Carregue 1 ou mais imagens (ou clique em **Testar com 6 exemplos reais**) para iniciar a análise.",
+            "resumo_md": "Carregue 1 ou mais imagens (ou clique em **Carregar 6 exemplos**) para iniciar a análise.",
+            "resumo_html": html_resumo_inicial(),
             "df": pd.DataFrame(),
             "galeria": [],
             "csv_path": None,
@@ -1160,13 +1337,15 @@ def analisar_dataset_automatico(
 
     nome_est = INFO_ESTRATEGIAS.get(estrategia, {}).get("nome", estrategia)
     resumo_md = (
-        f"### 📊 Resumo Automático — {n_total} imagem(ns) analisada(s)\n"
+        f"### Resumo — {n_total} imagem(ns) analisada(s)\n"
         f"- **Com defeito detetado:** {n_def}/{n_total} · **Críticas (Corrosão / Armadura Exposta):** {n_crit}\n"
-        f"- **Recomendadas para revisão humana (perto do limiar):** {n_rev} · **Fora do padrão do treino (OOD):** {n_ood}\n"
-        f"- **Priorização:** `{nome_est}` (`|L|={len(lab_ref)}`, grelha `{g}×{g}`) — topo de **{n_k}** destaques mostrado; CSV completo pronto para descarga."
+        f"- **Revisão humana (perto do limiar):** {n_rev} · **Fora do padrão do treino (OOD):** {n_ood}\n"
+        f"- **Priorização:** `{nome_est}` (`|L|={len(lab_ref)}`, grelha `{g}×{g}`) — topo de **{n_k}** destaques; CSV completo disponível."
     )
+    resumo_html = html_resumo_kpis(n_total, n_def, n_crit, n_rev, n_ood, nome_est, len(lab_ref), g, n_k)
     return {
         "resumo_md": resumo_md,
+        "resumo_html": resumo_html,
         "df": pd.DataFrame(linhas_top),
         "galeria": galeria_top,
         "csv_path": str(caminho_csv),
@@ -1294,69 +1473,64 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
     def _caso_de_est(est: str) -> str:
         return next((k for k, v in CASO_PARA_ESTRATEGIA.items() if v == est), "geral")
 
-    with gr.Blocks(title="CODEBRIM — Assistente de Anotação Ativa") as app:
-        gr.Markdown("## Assistente de Anotação Ativa & Inspeção Automática — CODEBRIM")
-        gr.Markdown(f"> ⚠️ **{AVISO_PROTOTIPO}** · Passe o rato sobre qualquer controlo para ver explicação.")
-        gr.HTML(html_info())
+    with gr.Blocks(title="CODEBRIM Inspector — Assistente de Anotação Ativa") as app:
+        gr.HTML(html_header())
 
         sessao_state = gr.State(sessao_leve_inicial)
         auto_itens_state = gr.State([])
 
         with gr.Tabs():
             # ---------------- Aba 1 (Principal): Inspeção Automática de Fotos / Dataset ----------------
-            with gr.Tab("1. ⚡ Inspeção Automática (Fotos / Dataset)"):
+            with gr.Tab("Inspeção Automática"):
                 gr.Markdown(
-                    "Carregue **1 fotografia** ou um **lote/dataset inteiro sem rótulos**: o sistema deteta patologias, "
-                    "avisa quando a imagem foge ao padrão do treino, explica onde focou e ordena o que rever primeiro."
+                    "Carregue **1 fotografia** ou um **lote sem rótulos**: deteta patologias, sinaliza imagens fora do padrão, mostra onde o modelo focou e ordena prioridades."
                 )
                 with gr.Row():
                     with gr.Column(scale=5):
                         auto_files = gr.File(
                             file_count="multiple",
                             file_types=["image"],
-                            label="Carregar 1 foto ou lote / pasta de imagens",
+                            label="Carregar 1 foto ou lote de imagens",
                             elem_id="tip-auto-files",
                         )
                         with gr.Row():
-                            btn_auto_demo = gr.Button("🧪 Testar com 6 exemplos reais", variant="secondary", elem_id="tip-auto-demo")
-                            btn_auto_run = gr.Button("⚡ Analisar automaticamente", variant="primary", elem_id="tip-auto-run")
+                            btn_auto_demo = gr.Button("Carregar 6 exemplos", variant="secondary", elem_id="tip-auto-demo")
+                            btn_auto_run = gr.Button("Analisar imagens", variant="primary", elem_id="tip-auto-run")
                     with gr.Column(scale=5):
                         auto_caso = gr.Dropdown(
                             choices=CASOS_USO,
                             value="geral",
-                            label="Qual é o seu objetivo? (escolhe a estratégia ideal)",
+                            label="Objetivo pretendido (escolhe a estratégia ideal)",
                             elem_id="tip-auto-caso",
                         )
                         auto_est = gr.Dropdown(
                             choices=ESTRATEGIAS_DD,
                             value=ESTRATEGIA_RECOMENDADA,
-                            label="Estratégia de priorização do lote",
+                            label="Estratégia de priorização",
                             elem_id="tip-auto-est",
                         )
                         auto_est_md = gr.Markdown(texto_estrategia(ESTRATEGIA_RECOMENDADA))
                         with gr.Row():
                             auto_k = gr.Slider(
                                 1, 30, value=10, step=1,
-                                label="Destaques no topo do relatório",
+                                label="Destaques no topo da tabela",
                                 info=INFO_K_CURTA,
                                 elem_id="tip-auto-k",
                             )
                             auto_grelha = gr.Slider(
                                 1, 3, value=1, step=1,
-                                label="Dividir imagem em zonas (1=inteira, 2=2×2, 3=3×3)",
+                                label="Dividir em zonas (1=inteira, 2=2×2, 3=3×3)",
                                 elem_id="tip-auto-grelha",
                             )
 
-                auto_resumo_md = gr.Markdown(
-                    "Pronto: carregue as suas imagens acima ou clique em **🧪 Testar com 6 exemplos reais**."
-                )
+                auto_resumo_ui = gr.HTML(html_resumo_inicial())
 
-                gr.Markdown("### 🔬 Raio-X da imagem selecionada")
+                gr.Markdown("#### Inspeção detalhada da imagem selecionada")
                 with gr.Row():
                     auto_sel = gr.Dropdown(
                         choices=[],
                         value=None,
-                        label="Inspecionar imagem do lote em detalhe",
+                        label="Selecionar imagem do lote",
                         elem_id="tip-auto-sel",
                     )
                 with gr.Row():
@@ -1373,33 +1547,33 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         )
                         auto_detalhe_md = gr.Markdown("")
                 auto_tabela_zonas = gr.Dataframe(
-                    label="Previsão por zona (quando a imagem é dividida em 2×2 ou 3×3)",
+                    label="Previsão por zona (quando dividida em 2×2 ou 3×3)",
                     interactive=False,
                     visible=False,
                 )
                 auto_vizinhos = gr.Gallery(
-                    label="6 imagens de treino mais parecidas (evidência visual)",
+                    label="6 recortes de treino mais semelhantes",
                     columns=6,
                     height=180,
                     elem_id="tip-auto-viz",
                 )
 
-                gr.Markdown("### 📋 Prioridades do lote & Exportação")
+                gr.Markdown("#### Fila de prioridades e exportação")
                 auto_df = gr.Dataframe(
-                    label="Fila ordenada 'anotar / rever a seguir'",
+                    label="Imagens ordenadas para revisão",
                     interactive=False,
                     elem_id="tip-auto-df",
                 )
                 with gr.Row():
                     auto_gal = gr.Gallery(
-                        label="Imagens prioritárias",
+                        label="Destaques prioritários",
                         columns=6,
                         height=180,
                         elem_id="tip-auto-gal",
                         scale=4,
                     )
                     auto_csv_file = gr.File(
-                        label="Descarregar relatório completo (CSV)",
+                        label="Relatório completo (CSV)",
                         interactive=False,
                         elem_id="tip-auto-csv",
                         scale=1,
@@ -1425,7 +1599,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     z_upd = gr.Dataframe(value=df_z, visible=(not df_z.empty))
                     return (
                         itens,
-                        res["resumo_md"],
+                        res["resumo_html"],
                         dd_upd,
                         probs_d,
                         xai_img,
@@ -1461,7 +1635,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
 
                 saidas_auto = [
                     auto_itens_state,
-                    auto_resumo_md,
+                    auto_resumo_ui,
                     auto_sel,
                     auto_lbl,
                     auto_img_xai,
@@ -1481,24 +1655,24 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                 )
 
             # ---------------- Aba 2: Treino Manual (Active Learning) ----------------
-            with gr.Tab("2. 🧠 Treino Manual (Active Learning)"):
-                gr.Markdown("### Ensinar novos casos ao modelo, ronda a ronda")
+            with gr.Tab("Treino Manual (Active Learning)"):
+                gr.Markdown("#### Anotação ativa ronda a ronda")
                 gr.Markdown(
-                    "Por omissão, a previsão do modelo fica escondida para não influenciar a sua decisão (*Rosbach et al., 2026*). "
-                    "Anote os recortes escolhidos e clique em **Atualizar o modelo (~1 s)** para ver o modelo melhorar e alimentar também a Aba 1."
+                    "Por omissão, a previsão do modelo fica oculta para não influenciar a decisão (*Rosbach et al., 2026*). "
+                    "As anotações adicionadas aqui atualizam também a priorização na aba Automática."
                 )
                 with gr.Row():
                     al_caso = gr.Dropdown(
                         choices=CASOS_USO,
                         value="geral",
-                        label="Objetivo da ronda (seleciona estratégia)",
+                        label="Objetivo da ronda",
                         elem_id="tip-al-caso",
                         scale=2,
                     )
                     est_dd = gr.Dropdown(
                         choices=ESTRATEGIAS_DD,
                         value=ESTRATEGIA_RECOMENDADA,
-                        label="Como escolher os recortes",
+                        label="Estratégia",
                         elem_id="tip-al-est",
                         scale=2,
                     )
@@ -1511,13 +1685,13 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     )
                     rev_cb = gr.Checkbox(
                         value=revelar,
-                        label="Revelar sugestão do modelo (teste de ancoragem)",
+                        label="Revelar sugestão (teste ancoragem)",
                         elem_id="tip-al-rev",
                         scale=2,
                     )
-                    anot_tb = gr.Textbox(value=anotador, label="ID do anotador", elem_id="tip-al-anot", scale=1)
-                    btn_fila = gr.Button("🔄 Atualizar fila", variant="secondary", elem_id="tip-al-fila", scale=1)
-                    btn_reset = gr.Button("🗑️ Reiniciar sessão", variant="stop", elem_id="tip-al-reset", scale=1)
+                    anot_tb = gr.Textbox(value=anotador, label="Anotador", elem_id="tip-al-anot", scale=1)
+                    btn_fila = gr.Button("Atualizar fila", variant="secondary", elem_id="tip-al-fila", scale=1)
+                    btn_reset = gr.Button("Reiniciar sessão", variant="stop", elem_id="tip-al-reset", scale=1)
                 est_info_md = gr.Markdown(texto_estrategia(ESTRATEGIA_RECOMENDADA))
 
                 with gr.Row():
@@ -1526,7 +1700,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         nota_md = gr.Markdown("")
                         razao_md = gr.Markdown("")
                     with gr.Column(scale=5):
-                        gr.Markdown("### Patologias presentes neste recorte:")
+                        gr.Markdown("#### Patologias presentes neste recorte")
                         caixas: list = [None] * len(C.CLASSES)
                         with gr.Row():
                             with gr.Column():
@@ -1536,10 +1710,10 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                                 for idx_c in (1, 3, 5):
                                     caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
                         with gr.Row():
-                            btn_gravar = gr.Button("💾 Gravar e Próximo", variant="primary", elem_id="tip-al-gravar", scale=2)
-                            btn_saltar = gr.Button("⏭️ Saltar", variant="secondary", elem_id="tip-al-saltar", scale=1)
-                            btn_desfazer = gr.Button("↩️ Desfazer último", variant="secondary", elem_id="tip-al-desfazer", scale=1)
-                        btn_retreinar = gr.Button("🔁 Atualizar o modelo (~1 s)", variant="secondary", elem_id="tip-al-retreinar")
+                            btn_gravar = gr.Button("Gravar e próximo", variant="primary", elem_id="tip-al-gravar", scale=2)
+                            btn_saltar = gr.Button("Saltar", variant="secondary", elem_id="tip-al-saltar", scale=1)
+                            btn_desfazer = gr.Button("Desfazer", variant="secondary", elem_id="tip-al-desfazer", scale=1)
+                        btn_retreinar = gr.Button("Atualizar modelo (~1 s)", variant="secondary", elem_id="tip-al-retreinar")
                         estado_op_md = gr.Markdown("")
 
                 with gr.Row():
@@ -1554,7 +1728,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         elem_id="tip-al-comp",
                     )
 
-                with gr.Accordion("📋 Fila 'anotar a seguir' e defeitos nos recortes já anotados", open=False):
+                with gr.Accordion("Fila 'anotar a seguir' e defeitos nos recortes já anotados", open=False):
                     with gr.Row():
                         df_fila_ui = gr.Dataframe(
                             value=_renderizar_passo_anotacao(sessao_base, revelar)[-1],
@@ -1639,7 +1813,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     tab_c = tabela_composicao_L(sess["Y_sessao"], sess["lab"], sess["pool"])
                     return (
                         _desidratar(sess),
-                        "🗑️ Sessão reiniciada para a Ronda 0 (L0 5% por classe).",
+                        "Sessão reiniciada para a Ronda 0 (L0 5% por classe).",
                         _caso_de_est(sess["estrategia"]),
                         sess["estrategia"],
                         texto_estrategia(sess["estrategia"]),
@@ -1695,7 +1869,8 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     [sessao_state, al_caso, est_dd, est_info_md, k_sl, plot_curva, plot_comp, df_comp_ui] + saidas_passo,
                 )
 
-    app.launch(share=share, server_port=porta, css=CSS_APP, js=JS_TOOLTIPS)
+    tema = gr.themes.Soft(primary_hue="blue", neutral_hue="slate")
+    app.launch(share=share, server_port=porta, theme=tema, css=CSS_APP, js=JS_TOOLTIPS)
     return 0
 
 
