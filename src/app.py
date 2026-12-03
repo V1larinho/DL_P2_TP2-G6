@@ -118,89 +118,176 @@ ESTRATEGIAS_DD = [
 INFO_K_CURTA = "Número de recortes ou destaques apresentados de cada vez."
 
 CSS_APP = """
+:root, .gradio-container {
+  --cb-accent: #0f766e;
+  --cb-accent-strong: #115e59;
+  --cb-accent-soft: rgba(15, 118, 110, 0.12);
+  --cb-warn: #c2410c;
+  --cb-warn-soft: rgba(194, 65, 12, 0.12);
+  --cb-stone-900: #1c1917;
+  --cb-stone-700: #44403c;
+  --cb-stone-200: #e7e5e4;
+}
+body, .gradio-container {
+  background:
+    radial-gradient(900px 380px at 100% -10%, rgba(15, 118, 110, 0.10), transparent 60%),
+    radial-gradient(700px 320px at -10% 0%, rgba(194, 65, 12, 0.07), transparent 55%),
+    var(--body-background-fill, #fafaf9) !important;
+}
 .gradio-container {
   max-width: 1320px !important;
   margin: 0 auto !important;
 }
 #codebrim-header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color-primary, #cbd5e1);
-  background: var(--block-background-fill, #ffffff);
-  margin-bottom: 6px;
+  gap: 14px;
+  padding: 20px 26px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(120deg, #1c1917 0%, #292524 45%, #134e4a 100%);
+  box-shadow: 0 10px 30px rgba(28, 25, 23, 0.25);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+#codebrim-header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 14px);
+  pointer-events: none;
 }
 #codebrim-header .cb-brand {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 #codebrim-header .cb-title {
   margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--body-text-color, #0f172a);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fafaf9;
 }
 #codebrim-header .cb-sub {
-  margin: 2px 0 0 0;
-  font-size: 13px;
-  color: var(--body-text-color-subdued, #64748b);
+  margin: 3px 0 0 0;
+  font-size: 13.5px;
+  color: #d6d3d1;
 }
 #codebrim-header .cb-right {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 #codebrim-header .cb-badge {
   font-size: 12px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color-primary, #cbd5e1);
-  color: var(--body-text-color-subdued, #475569);
-  background: var(--background-fill-secondary, #f8fafc);
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  color: #fdba74;
+  background: rgba(194, 65, 12, 0.18);
+}
+#codebrim-header details summary::-webkit-details-marker { display: none; }
+.cb-section-title {
+  margin: 18px 0 6px 0;
+  padding-left: 12px;
+  border-left: 4px solid var(--cb-accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+.gradio-container button[role="tab"] {
+  font-weight: 600;
+  font-size: 14.5px;
+  padding: 10px 18px;
+}
+.gradio-container button[role="tab"][aria-selected="true"] {
+  color: var(--cb-accent) !important;
+  border-bottom: 3px solid var(--cb-accent) !important;
+}
+.gradio-container button.primary {
+  background: linear-gradient(135deg, var(--cb-accent), var(--cb-accent-strong)) !important;
+  border: none !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(15, 118, 110, 0.30);
+}
+.gradio-container button.primary:hover {
+  filter: brightness(1.08);
+}
+.gradio-container button.secondary {
+  border-radius: 10px !important;
+  border: 1px solid var(--cb-accent) !important;
+  background: transparent !important;
+  color: var(--cb-accent) !important;
+  font-weight: 600 !important;
+}
+.gradio-container button.secondary:hover {
+  background: var(--cb-accent-soft) !important;
+}
+.gradio-container button.stop {
+  border-radius: 10px !important;
+  background: var(--cb-warn-soft) !important;
+  border: 1px solid var(--cb-warn) !important;
+  color: var(--cb-warn) !important;
+  font-weight: 600 !important;
+}
+.gradio-container .block {
+  border-radius: 12px !important;
+}
+#cb-patologias {
+  border-radius: 12px;
+  padding: 6px 10px;
 }
 .cb-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 6px 0 4px 0;
+  gap: 12px;
+  margin: 8px 0 6px 0;
 }
 @media (max-width: 760px) {
   .cb-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .cb-kpi {
-  padding: 10px 13px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color-primary, #cbd5e1);
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color-primary, #e7e5e4);
+  border-left: 5px solid var(--cb-accent);
   background: var(--block-background-fill, #ffffff);
+  box-shadow: 0 4px 14px rgba(28, 25, 23, 0.07);
 }
+.cb-kpi.cb-kpi-warn { border-left-color: var(--cb-warn); }
 .cb-kpi-label {
   font-size: 11.5px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--body-text-color-subdued, #64748b);
-  margin-bottom: 3px;
+  letter-spacing: 0.06em;
+  color: var(--body-text-color-subdued, #78716c);
+  margin-bottom: 4px;
 }
 .cb-kpi-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--body-text-color, #0f172a);
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--body-text-color, #1c1917);
 }
 .cb-kpi-note {
   font-size: 12px;
-  color: var(--body-text-color-subdued, #64748b);
-  margin-top: 2px;
+  color: var(--body-text-color-subdued, #78716c);
+  margin-top: 4px;
 }
 .cb-meta-bar {
   font-size: 12.5px;
-  color: var(--body-text-color-subdued, #64748b);
-  margin: 4px 0 6px 0;
+  color: var(--body-text-color-subdued, #78716c);
+  margin: 6px 0 8px 0;
 }
 #codebrim-tooltip {
   position: fixed;
@@ -211,9 +298,9 @@ CSS_APP = """
   max-width: 340px;
   padding: 9px 12px;
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.96);
-  color: #f8fafc;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(28, 25, 23, 0.97);
+  color: #fafaf9;
+  border: 1px solid rgba(15, 118, 110, 0.55);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
   font-size: 12.5px;
   line-height: 1.45;
@@ -382,7 +469,7 @@ def html_header() -> str:
 <div id="codebrim-header">
   <div class="cb-brand">
     <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      <rect width="36" height="36" rx="8" fill="#1d4ed8"/>
+      <rect width="36" height="36" rx="9" fill="#0f766e"/>
       <path d="M6 25h24M8 25v-6a10 10 0 0 1 20 0v6M13 25v-4a5 5 0 0 1 10 0v4" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>
     </svg>
     <div>
@@ -393,7 +480,7 @@ def html_header() -> str:
   <div class="cb-right">
     <span class="cb-badge">Protótipo experimental · Não substitui inspeção regulamentar</span>
     <details style="text-align:left;">
-      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:#2563eb;user-select:none;text-align:right;">
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#5eead4;user-select:none;text-align:right;">
         Guia rápido do sistema
       </summary>
       <div style="margin-top:8px;padding:12px 14px;border:1px solid var(--border-color-primary,#cbd5e1);
@@ -437,7 +524,7 @@ def html_resumo_kpis(
     <div class="cb-kpi-val">{n_total}</div>
     <div class="cb-kpi-note">Grelha {grelha}×{grelha} · topo {n_k} no relatório</div>
   </div>
-  <div class="cb-kpi">
+  <div class="cb-kpi cb-kpi-warn">
     <div class="cb-kpi-label">Com defeito / Críticas</div>
     <div class="cb-kpi-val">{n_def} / {n_total}</div>
     <div class="cb-kpi-note">{n_crit} com Corrosão ou Armadura Exposta</div>
@@ -447,7 +534,7 @@ def html_resumo_kpis(
     <div class="cb-kpi-val">{n_rev}</div>
     <div class="cb-kpi-note">Probabilidade perto do limiar (±0,15)</div>
   </div>
-  <div class="cb-kpi">
+  <div class="cb-kpi cb-kpi-warn">
     <div class="cb-kpi-label">Fora do padrão (OOD)</div>
     <div class="cb-kpi-val">{n_ood}</div>
     <div class="cb-kpi-note">Resolução, rácio ou cosseno &lt; limiar p1</div>
@@ -660,12 +747,12 @@ def figura_curva_val(historico: list[dict]):
     ax = fig.add_subplot(111)
     fracs = [h["fracao"] * 100 for h in historico]
     f1s = [h["f1_val"] for h in historico]
-    ax.plot(fracs, f1s, marker="o", lw=2.0, color="#1d4ed8", label="Macro-F1 (validação)")
+    ax.plot(fracs, f1s, marker="o", lw=2.0, color="#0f766e", label="Macro-F1 (validação)")
     for h in historico:
         ax.annotate(f"R{h['ronda']}", (h["fracao"] * 100, h["f1_val"]), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=8)
     ax.set_xlabel("Fração do pool rotulada (%)")
     ax.set_ylabel("Macro-F1 na validação")
-    ax.set_title("Evolução do modelo")
+    ax.set_title("Evolução do modelo", loc="right", fontsize=10)
     ax.grid(alpha=0.25)
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -683,13 +770,13 @@ def figura_composicao_L(Y_sessao: np.ndarray, lab: np.ndarray, pool: np.ndarray)
     ax = fig.add_subplot(111)
     y_pos = np.arange(len(df_comp))
     h = 0.36
-    ax.barh(y_pos - h / 2, df_comp["% em todos os recortes"], height=h, color="#94a3b8", label="Todos os recortes")
-    ax.barh(y_pos + h / 2, df_comp["% nos já anotados"], height=h, color="#2563eb", label=f"Já anotados (n={len(lab)})")
+    ax.barh(y_pos - h / 2, df_comp["% em todos os recortes"], height=h, color="#a8a29e", label="Todos os recortes")
+    ax.barh(y_pos + h / 2, df_comp["% nos já anotados"], height=h, color="#0f766e", label=f"Já anotados (n={len(lab)})")
     ax.set_yticks(y_pos)
     ax.set_yticklabels(df_comp["Classe"], fontsize=8)
     ax.invert_yaxis()
     ax.set_xlabel("Frequência de positivos (%)")
-    ax.set_title("Recortes já anotados vs. todos os recortes")
+    ax.set_title("Recortes já anotados vs. todos os recortes", loc="right", fontsize=10)
     ax.grid(axis="x", alpha=0.25)
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -1525,7 +1612,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
 
                 auto_resumo_ui = gr.HTML(html_resumo_inicial())
 
-                gr.Markdown("#### Inspeção detalhada da imagem selecionada")
+                gr.HTML("<div class='cb-section-title'>Inspeção detalhada da imagem selecionada</div>")
                 with gr.Row():
                     auto_sel = gr.Dropdown(
                         choices=[],
@@ -1558,7 +1645,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     elem_id="tip-auto-viz",
                 )
 
-                gr.Markdown("#### Fila de prioridades e exportação")
+                gr.HTML("<div class='cb-section-title'>Fila de prioridades e exportação</div>")
                 auto_df = gr.Dataframe(
                     label="Imagens ordenadas para revisão",
                     interactive=False,
@@ -1656,7 +1743,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
 
             # ---------------- Aba 2: Treino Manual (Active Learning) ----------------
             with gr.Tab("Treino Manual (Active Learning)"):
-                gr.Markdown("#### Anotação ativa ronda a ronda")
+                gr.HTML("<div class='cb-section-title'>Anotação ativa ronda a ronda</div>")
                 gr.Markdown(
                     "Por omissão, a previsão do modelo fica oculta para não influenciar a decisão (*Rosbach et al., 2026*). "
                     "As anotações adicionadas aqui atualizam também a priorização na aba Automática."
@@ -1676,6 +1763,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         elem_id="tip-al-est",
                         scale=2,
                     )
+                with gr.Row():
                     k_sl = gr.Slider(
                         5, 40, value=15, step=1,
                         label="Recortes por ronda",
@@ -1700,15 +1788,11 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         nota_md = gr.Markdown("")
                         razao_md = gr.Markdown("")
                     with gr.Column(scale=5):
-                        gr.Markdown("#### Patologias presentes neste recorte")
+                        gr.HTML("<div class='cb-section-title'>Patologias presentes neste recorte</div>")
                         caixas: list = [None] * len(C.CLASSES)
-                        with gr.Row():
-                            with gr.Column():
-                                for idx_c in (0, 2, 4):
-                                    caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
-                            with gr.Column():
-                                for idx_c in (1, 3, 5):
-                                    caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
+                        with gr.Group(elem_id="cb-patologias"):
+                            for idx_c in range(len(C.CLASSES)):
+                                caixas[idx_c] = gr.Checkbox(label=NOMES_CLASSES_PT[C.CLASSES[idx_c]])
                         with gr.Row():
                             btn_gravar = gr.Button("Gravar e próximo", variant="primary", elem_id="tip-al-gravar", scale=2)
                             btn_saltar = gr.Button("Saltar", variant="secondary", elem_id="tip-al-saltar", scale=1)
@@ -1869,7 +1953,17 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     [sessao_state, al_caso, est_dd, est_info_md, k_sl, plot_curva, plot_comp, df_comp_ui] + saidas_passo,
                 )
 
-    tema = gr.themes.Soft(primary_hue="blue", neutral_hue="slate")
+    tema = gr.themes.Soft(
+        primary_hue="teal",
+        neutral_hue="stone",
+        radius_size="lg",
+        font=[
+            gr.themes.GoogleFont("Manrope"),
+            gr.themes.Font("Segoe UI"),
+            gr.themes.Font("system-ui"),
+            gr.themes.Font("sans-serif"),
+        ],
+    )
     app.launch(share=share, server_port=porta, theme=tema, css=CSS_APP, js=JS_TOOLTIPS)
     return 0
 
