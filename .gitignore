@@ -20,6 +20,8 @@ runs/baseline_ft_rapido/
 runs/sessao_al_estado.json
 runs/relatorio_lote_ultimo.csv
 runs/hf_space_build/
+*.onnx
+*.onnx.data
 
 # ---- Pesos e matrizes ----
 *.npy

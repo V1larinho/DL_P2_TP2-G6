@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: codebrim-inspector
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+      - key: CODEBRIM_BACKEND
+        value: onnx
+      - key: OMP_NUM_THREADS
+        value: "2"
+      - key: ORT_NUM_THREADS
+        value: "2"
+      - key: GRADIO_ANALYTICS_ENABLED
+        value: "False"

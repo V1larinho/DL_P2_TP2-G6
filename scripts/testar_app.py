@@ -196,7 +196,174 @@ def main() -> int:
         assert not (out_dir / "data" / "raw").exists(), "data/raw nunca deve ir para o bundle publico"
     print(f"   compatibilidade cloud + bundle HF OK ({mb:.2f} MB).")
 
-    print("\n[OK] Todos os testes da app P2-D3 passaram.")
+    print("\n7) Paridade ONNX Runtime vs PyTorch e fallback NumPy/SciPy de probe...")
+    m_pt = inferencia.carregar_modelo(backend="pytorch")
+    m_onnx = inferencia.carregar_modelo(backend="onnx")
+    assert m_pt.backend == "pytorch" and m_onnx.backend == "onnx"
+    max_dz_ox = max_dl_ox = max_dp_ox = max_dc_ox = 0.0
+    for idx in va[:5]:
+        p_img = C.caminho_imagem(df.path.iloc[idx])
+        z_pt, att_pt = m_pt.embedding_e_atencao(p_img)
+        z_ox, att_ox = m_onnx.embedding_e_atencao(p_img)
+        assert att_ox.shape == (inferencia.TAMANHO, inferencia.TAMANHO)
+        assert float(att_ox.min()) >= -1e-6 and float(att_ox.max()) <= 1.0 + 1e-6
+        ov_ox = inferencia.sobrepor_atencao(p_img, att_ox)
+        assert ov_ox.ndim == 3 and ov_ox.dtype == np.uint8
+        l_pt, l_ox = m_pt.logits_de_embedding(z_pt), m_onnx.logits_de_embedding(z_ox)
+        p_pt, p_ox = m_pt.prever(p_img), m_onnx.prever(p_img)
+        c_pt, c_ox = m_pt.prever_calibrado(p_img), m_onnx.prever_calibrado(p_img)
+        assert m_pt.decidir(p_pt) == m_onnx.decidir(p_ox), f"decisao divergiu em {idx}"
+        max_dz_ox = max(max_dz_ox, float(np.max(np.abs(z_pt - z_ox))))
+        max_dl_ox = max(max_dl_ox, float(np.max(np.abs(l_pt - l_ox))))
+        max_dp_ox = max(max_dp_ox, float(np.max(np.abs(p_pt - p_ox))))
+        max_dc_ox = max(max_dc_ox, float(np.max(np.abs(c_pt - c_ox))))
+    print(
+        f"   ONNX parity: max|dz|={max_dz_ox:.2e}  max|dlog|={max_dl_ox:.2e}  "
+        f"max|dp|={max_dp_ox:.2e}  max|dcal|={max_dc_ox:.2e}"
+    )
+    assert max(max_dz_ox, max_dp_ox, max_dc_ox) < 1e-5
+    assert max_dl_ox < 1e-4
+
+    # Compara probe._treinar_numpy + SciPy temperatura vs m_teste PyTorch
+    lab_ref = sess["lab"]
+    cab_pt = app.probe.treinar(F, Y, lab_ref, seed=0, **app.HIPER)
+    Pv_pt = app.probe.probabilidades(cab_pt, F[va])
+    f1_pt = C.macro_f1(Y[va], Pv_pt, app.probe.limiares_por_classe(Y[va], Pv_pt))
+    T_pt = app.probe.temperatura(app.probe.logits_de(cab_pt, F[va]), Y[va])
+
+    cab_np = app.probe._treinar_numpy(F, Y, lab_ref, seed=0, **app.HIPER)
+    t_orig = app.probe.torch
+    try:
+        app.probe.torch = None
+        cab_only_np = type(
+            "_CabNP",
+            (),
+            {
+                "drop": type("_Drop", (), {"p": 0.0})(),
+                "fc": type(
+                    "_Linear",
+                    (),
+                    {
+                        "weight": cab_np.fc.weight.detach().cpu().numpy().astype(np.float32),
+                        "bias": cab_np.fc.bias.detach().cpu().numpy().astype(np.float32),
+                    },
+                )(),
+            },
+        )()
+        Pv_np = app.probe.probabilidades(cab_only_np, F[va])
+        f1_np = C.macro_f1(Y[va], Pv_np, app.probe.limiares_por_classe(Y[va], Pv_np))
+        logits_pt = cab_pt(app.torch_from_test(F[va])) if hasattr(app, "torch_from_test") else None
+        T_sp = app.probe.temperatura(app.probe.logits_de(cab_only_np, F[va]), Y[va])
+        logits_mesmos = cab_np.fc.weight.detach().cpu().numpy().astype(np.float32)
+        T_sp_mesmo = app.probe.temperatura(np.ascontiguousarray(F[va], dtype=np.float32) @ cab_pt.fc.weight.detach().cpu().numpy().T + cab_pt.fc.bias.detach().cpu().numpy(), Y[va])
+    finally:
+        app.probe.torch = t_orig
+    print(f"   probe NumPy F1={f1_np:.4f} (PyTorch={f1_pt:.4f})  T_scipy={T_sp_mesmo:.4f} (LBFGS={T_pt:.4f}, np_head={T_sp:.4f})")
+    assert abs(f1_np - f1_pt) < 0.015, f"F1 NumPy divergiu: {f1_np} vs {f1_pt}"
+    assert abs(T_sp_mesmo - T_pt) < 1e-3, f"T SciPy divergiu nos mesmos logits: {T_sp_mesmo} vs {T_pt}"
+    assert 0.3 < T_sp < 5.0, f"T NumPy fora de gama: {T_sp}"
+
+    print("\n8) Subprocesso isolado SEM PyTorch/timm + modo Cloud + RSS < 450 MB...")
+    import subprocess
+
+    script_iso = r"""
+import importlib.abc, os, sys
+from pathlib import Path
+
+class BloquearPyTorch(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split('.')[0] in ('torch', 'torchvision', 'timm'):
+            raise ImportError(f'{fullname} bloqueado no teste isolado')
+        return None
+
+sys.meta_path.insert(0, BloquearPyTorch())
+os.environ['CODEBRIM_BACKEND'] = 'onnx'
+sys.path.insert(0, str(Path('src').resolve()))
+
+import gradio as gr
+import numpy as np
+from PIL import Image
+import socket, urllib.request
+import app as app_web
+import comum as C
+import inferencia
+
+C.caminho_imagem = lambda _rel: Path('data/_raw_bloqueado_/nao_existe.jpg')
+m = inferencia.carregar_modelo()
+assert m.backend == 'onnx', m.backend
+
+F, Y, df = app_web.carregar_caracteristicas()
+pool = np.flatnonzero(df.split.values == 'train')
+va = np.flatnonzero(df.split.values == 'val')
+dados_fixos = {'F': F, 'Y_orig': Y, 'df': df, 'pool': pool, 'va': va}
+Fp = F[pool]
+
+tmp_img = Path('runs/_tmp_cloud_test.png')
+Image.fromarray(np.full((180, 240, 3), 120, dtype=np.uint8)).save(tmp_img)
+try:
+    res = app_web.analisar_dataset_automatico([str(tmp_img)], grelha=2, estrategia='bald', k=1, seed=0)
+    assert len(res['df']) == 1 and len(res['itens']) == 1
+    probs_d, xai_d, det_md, df_z, viz_gal = app_web.inspecionar_item_detalhe(res['itens'][0], m, dados_fixos, Fp)
+    assert len(probs_d) == 6 and xai_d is not None and len(viz_gal) == 0 and len(det_md) > 20
+    sess = app_web.criar_sessao(estrategia='bald', k=5, seed=0)
+    sess, _, _ = app_web.retreinar_sessao(sess, estrategia='bald', k=5)
+    assert sess['ronda'] >= 1
+    img_c, *rest_c = app_web._renderizar_passo_anotacao(sess, False)
+    assert img_c is None and 'Modo Cloud' in rest_c[len(C.CLASSES)]
+
+    sock = socket.socket()
+    sock.bind(('127.0.0.1', 0))
+    porta_teste = sock.getsockname()[1]
+    sock.close()
+
+    _orig_launch = gr.Blocks.launch
+    _blocos = {}
+    def _launch_nao_bloq(self, *args, **kwargs):
+        kwargs['prevent_thread_lock'] = True
+        kwargs['quiet'] = True
+        r = _orig_launch(self, *args, **kwargs)
+        _blocos['ui'] = self
+        return r
+    gr.Blocks.launch = _launch_nao_bloq
+    try:
+        app_web.servir(revelar=False, anotador='render', share=False, porta=porta_teste, cloud=True)
+        resp = urllib.request.urlopen(f'http://127.0.0.1:{porta_teste}/', timeout=10)
+        assert resp.status == 200, resp.status
+    finally:
+        if 'ui' in _blocos:
+            _blocos['ui'].close()
+finally:
+    if tmp_img.exists():
+        tmp_img.unlink()
+
+try:
+    import psutil
+    rss_mb = psutil.Process().memory_info().rss / (1024 * 1024)
+except Exception:
+    import ctypes, ctypes.wintypes
+    class MEM(ctypes.Structure):
+        _fields_ = [
+            ('cb', ctypes.wintypes.DWORD), ('PageFaultCount', ctypes.wintypes.DWORD),
+            ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t),
+            ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t),
+            ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t), ('QuotaNonPagedPoolUsage', ctypes.c_size_t),
+            ('PagefileUsage', ctypes.c_size_t), ('PeakPagefileUsage', ctypes.c_size_t),
+        ]
+    mc = MEM()
+    mc.cb = ctypes.sizeof(MEM)
+    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(mc), mc.cb)
+    rss_mb = mc.WorkingSetSize / (1024 * 1024)
+
+print(f'ISOLADO_OK rss_mb={rss_mb:.1f}')
+assert rss_mb < 450.0, f'RSS demasiado alto para Render Free (512 MB): {rss_mb:.1f} MB'
+"""
+    proc = subprocess.run([sys.executable, "-c", script_iso], cwd=str(RAIZ), capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise AssertionError(f"Subprocesso sem PyTorch falhou:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+    linhas_ok = [l for l in proc.stdout.splitlines() if "ISOLADO_OK" in l]
+    print(f"   {linhas_ok[-1] if linhas_ok else proc.stdout.strip()}")
+
+    print("\n[OK] Todos os testes da app P2-D3 (PyTorch + ONNX + Cloud sem torch) passaram.")
     return 0
 
 

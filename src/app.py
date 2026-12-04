@@ -19,6 +19,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import sys
@@ -39,6 +40,22 @@ FILA = C.RUNS / "fila_anotacao.csv"
 ANOT = C.RUNS / "anotacoes.csv"
 ESTADO_SESSAO = C.RUNS / "sessao_al_estado.json"
 RELATORIO_LOTE = C.RUNS / "relatorio_lote_ultimo.csv"
+
+
+@contextmanager
+def _limitar_threads_torch(n: int = 3):
+    """Limita threads do PyTorch apenas quando `torch` esta disponivel (local)."""
+    try:
+        import torch
+    except ImportError:
+        yield
+        return
+    antigo = torch.get_num_threads()
+    torch.set_num_threads(min(n, max(1, antigo)))
+    try:
+        yield
+    finally:
+        torch.set_num_threads(antigo)
 
 AVISO_PROTOTIPO = (
     "Protótipo experimental; previsões de um classificador de recortes treinado no "
@@ -610,11 +627,7 @@ def _selecionar_fila(
         limiares = np.full(C.N_CLASSES, 0.5, dtype=np.float32)
 
     # BALD precisa de dropout na cabeca para passagens estocasticas
-    import torch
-
-    antigo_t = torch.get_num_threads()
-    torch.set_num_threads(min(3, max(1, antigo_t)))
-    try:
+    with _limitar_threads_torch(3):
         modelo_aq = modelo
         if estrategia == "bald" and getattr(modelo.drop, "p", 0.0) <= 0.0:
             modelo_aq = probe.treinar(F, Y, np.sort(lab), seed=seed, **HIPER, dropout=0.2)
@@ -654,8 +667,6 @@ def _selecionar_fila(
         T = max(float(temperatura), 1e-3)
         P_cal = 1.0 / (1.0 + np.exp(-logits / T))
         ents = probe.incerteza_entropia(P_cal)
-    finally:
-        torch.set_num_threads(antigo_t)
 
     linhas = []
     for pos, (idx, sc, probs, ent) in enumerate(zip(idxs, score_vals, P_cal, ents), start=1):
@@ -708,19 +719,13 @@ def _avaliar_validacao(
     seed: int,
     dropout: float = 0.0,
 ):
-    import torch
-
-    antigo = torch.get_num_threads()
-    torch.set_num_threads(min(3, max(1, antigo)))
-    try:
+    with _limitar_threads_torch(3):
         m = probe.treinar(F, Y_sessao, np.sort(lab), seed=seed, **HIPER, dropout=dropout)
         Pv = probe.probabilidades(m, F[va])
         lim = probe.limiares_por_classe(Y_orig[va], Pv)
         T = probe.temperatura(probe.logits_de(m, F[va]), Y_orig[va])
         f1_val = C.macro_f1(Y_orig[va], Pv, lim)
         return m, lim, T, float(f1_val)
-    finally:
-        torch.set_num_threads(antigo)
 
 
 def tabela_composicao_L(Y_sessao: np.ndarray, lab: np.ndarray, pool: np.ndarray) -> pd.DataFrame:
@@ -1090,7 +1095,6 @@ def priorizar_lote_imagens(
 ):
     """Recebe um lote de imagens externas sem rotulos e devolve fila ordenada com razao e alerta OOD."""
     import inferencia
-    import torch
 
     if not arquivos:
         return pd.DataFrame(), []
@@ -1107,12 +1111,8 @@ def priorizar_lote_imagens(
 
     m_base = None
     if estrategia in ("bald", "badge"):
-        antigo_t = torch.get_num_threads()
-        torch.set_num_threads(min(3, max(1, antigo_t)))
-        try:
+        with _limitar_threads_torch(3):
             m_base = probe.treinar(F, Y_ref, lab_ref, seed=seed, **HIPER, dropout=(0.2 if estrategia == "bald" else 0.0))
-        finally:
-            torch.set_num_threads(antigo_t)
 
     caminhos = [_caminho_arquivo(a) for a in arquivos]
     embs = []
@@ -1227,7 +1227,6 @@ def analisar_dataset_automatico(
 ) -> dict:
     """Analisa 1 foto ou um lote inteiro: defeitos, OOD, zonas, prioridade e CSV exportavel."""
     import inferencia
-    import torch
 
     if not arquivos:
         return {
@@ -1253,12 +1252,8 @@ def analisar_dataset_automatico(
 
     m_base = None
     if estrategia in ("bald", "badge"):
-        antigo_t = torch.get_num_threads()
-        torch.set_num_threads(min(3, max(1, antigo_t)))
-        try:
+        with _limitar_threads_torch(3):
             m_base = probe.treinar(F, Y_ref, lab_ref, seed=seed, **HIPER, dropout=(0.2 if estrategia == "bald" else 0.0))
-        finally:
-            torch.set_num_threads(antigo_t)
 
     caminhos = [_caminho_arquivo(a) for a in arquivos]
     g = max(1, int(grelha))
