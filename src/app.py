@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -505,12 +506,16 @@ def html_header() -> str:
 """
 
 
-def html_resumo_inicial() -> str:
+def html_resumo_inicial(tem_exemplos: bool = True) -> str:
+    dica = (
+        "Pronto para análise. Carregue imagens à esquerda ou clique em <b>Carregar 6 exemplos</b>."
+        if tem_exemplos
+        else "Modo Cloud ativo (dataset CODEBRIM não redistribuído por licença). Carregue 1 ou mais fotografias à esquerda e clique em <b>Analisar imagens</b>."
+    )
     return (
         "<div class='cb-meta-bar' style='padding:10px 14px;border-radius:8px;"
         "border:1px dashed var(--border-color-primary,#cbd5e1);'>"
-        "Pronto para análise. Carregue imagens à esquerda ou clique em <b>Carregar 6 exemplos</b>."
-        "</div>"
+        f"{dica}</div>"
     )
 
 
@@ -1202,9 +1207,11 @@ def exemplos_demonstracao(df: pd.DataFrame | None = None, va: np.ndarray | None 
                 continue
             rotulos = str(df.label.iloc[ii]).split("|")
             if alvo in rotulos:
-                usados.add(ii)
-                caminhos.append(str(C.caminho_imagem(df.path.iloc[ii])))
-                break
+                p_img = C.caminho_imagem(df.path.iloc[ii])
+                if p_img.exists():
+                    usados.add(ii)
+                    caminhos.append(str(p_img))
+                    break
     return caminhos
 
 
@@ -1483,14 +1490,21 @@ def inspecionar_item_detalhe(item: dict | None, modelo_inf, dados_fixos: dict, F
         + f"*Modelo: {modelo_inf.meta.get('extrator')} congelado + cabeça linear (T*={modelo_inf.temperatura:.2f}, Macro-F1 val={modelo_inf.meta.get('f1_val')}).*"
     )
 
-    viz = np.argsort(-(Fp_treino @ z))[:6]
-    galeria_viz = [
-        (
-            str(C.caminho_imagem(dados_fixos["df"].path.values[dados_fixos["pool"][j]])),
-            "|".join(NOMES_CLASSES_PT[c] for c in dados_fixos["df"].label.values[dados_fixos["pool"][j]].split("|")),
-        )
-        for j in viz
-    ]
+    sims = Fp_treino @ z
+    viz = np.argsort(-sims)[:6]
+    galeria_viz = []
+    for j in viz:
+        p_viz = C.caminho_imagem(dados_fixos["df"].path.values[dados_fixos["pool"][j]])
+        if p_viz.exists():
+            lbl_pt = "|".join(NOMES_CLASSES_PT[c] for c in dados_fixos["df"].label.values[dados_fixos["pool"][j]].split("|"))
+            galeria_viz.append((str(p_viz), lbl_pt))
+    if not galeria_viz:
+        refs = []
+        for j in viz[:3]:
+            nome_ref = Path(str(dados_fixos["df"].path.values[dados_fixos["pool"][j]])).name
+            lbl_ref = "|".join(NOMES_CLASSES_PT[c] for c in dados_fixos["df"].label.values[dados_fixos["pool"][j]].split("|"))
+            refs.append(f"`{nome_ref}` ({lbl_ref}, cos={float(sims[j]):.3f})")
+        txt += "\n\n**Referências de treino mais próximas (sem fotos locais neste servidor):** " + " · ".join(refs)
     df_zonas = pd.DataFrame(item.get("zonas", []))
     return {NOMES_CLASSES_PT[c]: float(v) for c, v in zip(C.CLASSES, p)}, xai_img, txt, df_zonas, galeria_viz
 
@@ -1528,10 +1542,25 @@ def _renderizar_passo_anotacao(sessao: dict, revelar: bool) -> tuple:
             for c in (str(r["previsto_oculto"]).split("|") if pd.notna(r["previsto_oculto"]) and r["previsto_oculto"] else [])
         ]
         nota += f"\n\n🤖 **Sugestão do modelo (condição de teste de ancoragem):** {', '.join(sugs) if sugs else 'Nenhuma'}"
-    return (str(C.caminho_imagem(r["path"])),) + tuple(False for _ in C.CLASSES) + (nota, razao_md, tabela_fila)
+    img_p = C.caminho_imagem(r["path"])
+    img_val = str(img_p) if img_p.exists() else None
+    if img_val is None:
+        nota += (
+            "\n\n> **Modo Cloud:** o dataset CODEBRIM (15,5 GB) não é redistribuído por licença académica "
+            "(`data/raw/` ausente neste servidor); a anotação visual completa com os recortes funciona "
+            "localmente e a **Inspeção Automática** (Aba 1) aceita quaisquer fotos."
+        )
+    return (img_val,) + tuple(False for _ in C.CLASSES) + (nota, razao_md, tabela_fila)
 
 
-def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, porta: int | None = None):
+def servir(
+    revelar: bool = False,
+    anotador: str = "anon",
+    share: bool = False,
+    porta: int | None = None,
+    cloud: bool = False,
+    server_name: str | None = None,
+):
     """Interface Gradio completa do P2-D3: Aba 1 (Inspecao Automatica) e Aba 2 (Treino Manual AL)."""
     try:
         import gradio as gr
@@ -1540,6 +1569,16 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
         return 1
 
     import inferencia
+
+    em_cloud = bool(
+        cloud or os.environ.get("SPACE_ID") or os.environ.get("PORT") or os.environ.get("GRADIO_SERVER_NAME")
+    )
+    if server_name is None and em_cloud:
+        server_name = os.environ.get("GRADIO_SERVER_NAME") or "0.0.0.0"
+    if porta is None and (em_cloud or os.environ.get("GRADIO_SERVER_PORT")):
+        porta = int(os.environ.get("PORT") or os.environ.get("GRADIO_SERVER_PORT") or 7860)
+    if em_cloud:
+        share = False
 
     modelo_inf = inferencia.carregar_modelo()
     sessao_base = criar_sessao(estrategia=ESTRATEGIA_RECOMENDADA, k=15, seed=0)
@@ -1581,7 +1620,12 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                             elem_id="tip-auto-files",
                         )
                         with gr.Row():
-                            btn_auto_demo = gr.Button("Carregar 6 exemplos", variant="secondary", elem_id="tip-auto-demo")
+                            btn_auto_demo = gr.Button(
+                                "Carregar 6 exemplos",
+                                variant="secondary",
+                                elem_id="tip-auto-demo",
+                                visible=bool(exemplos_demo),
+                            )
                             btn_auto_run = gr.Button("Analisar imagens", variant="primary", elem_id="tip-auto-run")
                     with gr.Column(scale=5):
                         auto_caso = gr.Dropdown(
@@ -1610,7 +1654,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                                 elem_id="tip-auto-grelha",
                             )
 
-                auto_resumo_ui = gr.HTML(html_resumo_inicial())
+                auto_resumo_ui = gr.HTML(html_resumo_inicial(bool(exemplos_demo)))
 
                 gr.HTML("<div class='cb-section-title'>Inspeção detalhada da imagem selecionada</div>")
                 with gr.Row():
@@ -1643,6 +1687,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     columns=6,
                     height=180,
                     elem_id="tip-auto-viz",
+                    visible=bool(exemplos_demo),
                 )
 
                 gr.HTML("<div class='cb-section-title'>Fila de prioridades e exportação</div>")
@@ -1684,6 +1729,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                     )
                     dd_upd = gr.Dropdown(choices=escolhas, value=(0 if itens else None))
                     z_upd = gr.Dataframe(value=df_z, visible=(not df_z.empty))
+                    viz_upd = gr.Gallery(value=viz_gal, visible=bool(viz_gal))
                     return (
                         itens,
                         res["resumo_html"],
@@ -1692,7 +1738,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
                         xai_img,
                         det_md,
                         z_upd,
-                        viz_gal,
+                        viz_upd,
                         res["df"],
                         res["galeria"],
                         res["csv_path"],
@@ -1704,14 +1750,32 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
 
                 def on_auto_selecionar(itens, idx_sel):
                     if not itens or idx_sel is None:
-                        return {}, None, "", gr.Dataframe(value=pd.DataFrame(), visible=False), []
+                        return (
+                            {},
+                            None,
+                            "",
+                            gr.Dataframe(value=pd.DataFrame(), visible=False),
+                            gr.Gallery(value=[], visible=False),
+                        )
                     pos = int(idx_sel)
                     if pos < 0 or pos >= len(itens):
-                        return {}, None, "", gr.Dataframe(value=pd.DataFrame(), visible=False), []
+                        return (
+                            {},
+                            None,
+                            "",
+                            gr.Dataframe(value=pd.DataFrame(), visible=False),
+                            gr.Gallery(value=[], visible=False),
+                        )
                     probs_d, xai_img, det_md, df_z, viz_gal = inspecionar_item_detalhe(
                         itens[pos], modelo_inf, dados_fixos, Fp_treino
                     )
-                    return probs_d, xai_img, det_md, gr.Dataframe(value=df_z, visible=(not df_z.empty)), viz_gal
+                    return (
+                        probs_d,
+                        xai_img,
+                        det_md,
+                        gr.Dataframe(value=df_z, visible=(not df_z.empty)),
+                        gr.Gallery(value=viz_gal, visible=bool(viz_gal)),
+                    )
 
                 def _aplicar_caso(caso_val):
                     est = CASO_PARA_ESTRATEGIA.get(caso_val, ESTRATEGIA_RECOMENDADA)
@@ -1964,7 +2028,7 @@ def servir(revelar: bool = False, anotador: str = "anon", share: bool = False, p
             gr.themes.Font("sans-serif"),
         ],
     )
-    app.launch(share=share, server_port=porta, theme=tema, css=CSS_APP, js=JS_TOOLTIPS)
+    app.launch(share=share, server_name=server_name, server_port=porta, theme=tema, css=CSS_APP, js=JS_TOOLTIPS)
     return 0
 
 
@@ -2059,6 +2123,7 @@ if __name__ == "__main__":
     ap.add_argument("--classificar", action="store_true", help="PL10: interface de classificacao ligada a src/inferencia.py")
     ap.add_argument("--share", action="store_true", help="cria link público partilhável do Gradio")
     ap.add_argument("--porta", type=int, default=None, help="porta HTTP para o servidor Gradio")
+    ap.add_argument("--cloud", action="store_true", help="escuta em 0.0.0.0:7860 para deploy em cloud/Docker")
     ap.add_argument("--revelar", action="store_true", help="mostra a sugestao do modelo (condicao de teste de ancoragem)")
     ap.add_argument("--anotador", default="anon")
     ap.add_argument("--resumo", action="store_true")
@@ -2068,8 +2133,8 @@ if __name__ == "__main__":
     elif a.classificar:
         servir_classificador(a.share, porta=a.porta)
     elif a.servir:
-        servir(a.revelar, a.anotador, a.share, porta=a.porta)
+        servir(a.revelar, a.anotador, a.share, porta=a.porta, cloud=a.cloud)
     elif a.resumo:
         resumo()
     else:
-        servir(a.revelar, a.anotador, a.share, porta=a.porta)
+        servir(a.revelar, a.anotador, a.share, porta=a.porta, cloud=a.cloud)

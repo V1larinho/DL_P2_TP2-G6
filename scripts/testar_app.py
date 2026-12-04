@@ -18,6 +18,7 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 import app  # noqa: E402
 import comum as C  # noqa: E402
 import inferencia  # noqa: E402
+import publicar_hf_space  # noqa: E402
 import verificar_app_vs_notebook  # noqa: E402
 
 
@@ -172,6 +173,28 @@ def main() -> int:
         _, xai2, _, df_z2, _ = app.inspecionar_item_detalhe(res2["itens"][0], modelo, dados_fixos_teste, Fp)
         assert xai2 is not None and len(df_z2) == 4
     print("   modo automatico (1x1, 2x2, Raio-X, CSV e casos de uso) OK.")
+
+    print("\n6) Teste de compatibilidade Cloud / Hugging Face Space (sem data/raw)...")
+    orig_caminho = C.caminho_imagem
+    try:
+        C.caminho_imagem = lambda rel: Path(RAIZ) / "__inexistente_data_raw__" / str(rel)
+        assert app.exemplos_demonstracao(df, va) == []
+        _, _, det_cloud, _, viz_cloud = app.inspecionar_item_detalhe(res1["itens"][0], modelo, dados_fixos_teste, Fp)
+        assert viz_cloud == [] and "Referências de treino mais próximas" in det_cloud
+        img_c, *rest_c = app._renderizar_passo_anotacao(sess, revelar=False)
+        nota_c = rest_c[len(C.CLASSES)]
+        assert img_c is None and "Modo Cloud" in nota_c
+    finally:
+        C.caminho_imagem = orig_caminho
+
+    with tempfile.TemporaryDirectory() as tmp_hf:
+        hf_dir = Path(tmp_hf) / "hf_space"
+        out_dir, mb = publicar_hf_space.preparar_bundle(hf_dir)
+        assert mb < 25.0, f"bundle grande demais: {mb:.1f} MB"
+        for req in ("Dockerfile", "app.py", "README.md", "modelos/cabeca_vits14.pt", "runs/emb_vits14.npy", "src/app.py"):
+            assert (out_dir / req).exists(), f"falta no bundle HF: {req}"
+        assert not (out_dir / "data" / "raw").exists(), "data/raw nunca deve ir para o bundle publico"
+    print(f"   compatibilidade cloud + bundle HF OK ({mb:.2f} MB).")
 
     print("\n[OK] Todos os testes da app P2-D3 passaram.")
     return 0
