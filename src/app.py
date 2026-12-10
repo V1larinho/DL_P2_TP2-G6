@@ -1665,46 +1665,47 @@ def servir(
                         height=280,
                         elem_id="tip-auto-xai",
                     )
-                    with gr.Column():
-                        auto_lbl = gr.Label(
-                            num_top_classes=6,
-                            label="Probabilidades calibradas (multi-rótulo)",
-                            elem_id="tip-auto-lbl",
-                        )
-                        auto_detalhe_md = gr.Markdown("")
-                auto_tabela_zonas = gr.Dataframe(
-                    label="Previsão por zona (quando dividida em 2×2 ou 3×3)",
-                    interactive=False,
-                    visible=False,
-                )
-                auto_vizinhos = gr.Gallery(
-                    label="6 recortes de treino mais semelhantes",
-                    columns=6,
-                    height=180,
-                    elem_id="tip-auto-viz",
-                    visible=bool(exemplos_demo),
-                )
+                    auto_lbl = gr.Label(
+                        num_top_classes=6,
+                        label="Probabilidades calibradas (multi-rótulo)",
+                        elem_id="tip-auto-lbl",
+                    )
 
-                gr.HTML("<div class='cb-section-title'>Fila de prioridades e exportação</div>")
-                auto_df = gr.Dataframe(
-                    label="Imagens ordenadas para revisão",
-                    interactive=False,
-                    elem_id="tip-auto-df",
-                )
-                with gr.Row():
-                    auto_gal = gr.Gallery(
-                        label="Destaques prioritários",
+                with gr.Accordion("Ver mais detalhes da imagem", open=False):
+                    auto_detalhe_md = gr.Markdown("")
+                    auto_tabela_zonas = gr.Dataframe(
+                        label="Previsão por zona (quando dividida em 2×2 ou 3×3)",
+                        interactive=False,
+                        visible=False,
+                    )
+                    auto_vizinhos = gr.Gallery(
+                        label="6 recortes de treino mais semelhantes",
                         columns=6,
                         height=180,
-                        elem_id="tip-auto-gal",
-                        scale=4,
+                        elem_id="tip-auto-viz",
+                        visible=bool(exemplos_demo),
                     )
-                    auto_csv_file = gr.File(
-                        label="Relatório completo (CSV)",
+
+                with gr.Accordion("Ver mais: fila de prioridades e exportação", open=False):
+                    auto_df = gr.Dataframe(
+                        label="Imagens ordenadas para revisão",
                         interactive=False,
-                        elem_id="tip-auto-csv",
-                        scale=1,
+                        elem_id="tip-auto-df",
                     )
+                    with gr.Row():
+                        auto_gal = gr.Gallery(
+                            label="Destaques prioritários",
+                            columns=6,
+                            height=180,
+                            elem_id="tip-auto-gal",
+                            scale=4,
+                        )
+                        auto_csv_file = gr.File(
+                            label="Relatório completo (CSV)",
+                            interactive=False,
+                            elem_id="tip-auto-csv",
+                            scale=1,
+                        )
 
                 def _executar_auto(sess_leve, arqs, est, kv, gv):
                     sess = _hidratar(sess_leve)
