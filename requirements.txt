@@ -30,3 +30,5 @@ gradio>=4.44
 # --- Guias opcionais das PL ---
 # ultralytics>=8.3           # AGPL-3.0: declarar no README se entrar (PL07)
 # tensorflow>=2.16           # alternativa sem AGPL: RetinaNet do KerasHub (Cap. 12.3)
+shap>=0.51                   # SHAP (PL13, src/fidelidade.py)
+opencv-python-headless>=4.8  # exigido pelo masker de imagem do SHAP
